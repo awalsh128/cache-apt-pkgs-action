@@ -121,9 +121,6 @@
     },
     "type-coverage": {
       "minimatch": "^11.0.8"
-    },
-    "@actions/glob": {
-      "minimatch": "^11.0.8"
     }
   }
 }
