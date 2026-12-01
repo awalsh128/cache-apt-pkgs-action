@@ -114,13 +114,13 @@
   "overrides": {
     "glob@>=9.0.0 <14.0.2": "^14.0.4",
     "eslint": {
-      "minimatch": "^11.0.5"
+      "minimatch": "^11.0.8"
     },
     "@typescript-eslint/parser": {
-      "minimatch": "^11.0.5"
+      "minimatch": "^11.0.8"
     },
     "type-coverage": {
-      "minimatch": "^11.0.5"
+      "minimatch": "^11.0.8"
     }
   }
 }
