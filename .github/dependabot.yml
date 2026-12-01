@@ -8,5 +8,10 @@ updates:
     target-branch: staging-2
     schedule:
       interval: weekly
+    # CodeQL requires init and analyze to run the same version, so update them together.
+    groups:
+      codeql-action:
+        patterns:
+          - "github/codeql-action*"
     commit-message:
       prefix: "ci"
