@@ -1,4 +1,4 @@
-name: Action Tests
+name: CI v1
 on:
   workflow_dispatch:
     inputs:
