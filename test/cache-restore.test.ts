@@ -95,6 +95,8 @@ interface TarCalls {
   events?: string[];
   /** Alternatives registered through the package manager. */
   registered?: Alternative[];
+  /** Environment assignments each install script ran with. */
+  scriptEnvs?: string[][];
 }
 
 const argValue = (args: string[], flag: string) =>
@@ -116,9 +118,11 @@ function recordTar(calls: TarCalls) {
     if (args[0] === "ldconfig") {
       calls.events?.push("ldconfig");
     }
-    // Install scripts run as `sh -x <script> <action>`.
-    if (args[0] === "sh" && args[1] === "-x") {
-      calls.events?.push(`script ${path.basename(args[2] ?? "")} ${args[3]}`);
+    // Install scripts run as `env <VAR=value>... sh -x <script> <action>`.
+    if (args[0] === "env") {
+      const sh = args.indexOf("sh");
+      calls.scriptEnvs?.push(args.slice(1, sh));
+      calls.events?.push(`script ${path.basename(args[sh + 2] ?? "")} ${args[sh + 3]}`);
     }
     return { cmdLine: "", stdout: "", stderr: "", exitCode: 0 };
   });
@@ -385,6 +389,54 @@ describe("Cache", () => {
     expect(calls.extractCommands).toBeUndefined();
     expect(calls.events).not.toContain("ldconfig");
   });
+
+  // Regression: #323, dpkg-maintscript-helper aborted because DPKG_MAINTSCRIPT_PACKAGE was unset.
+  it.each([
+    ["preinst", "DPKG_MAINTSCRIPT_NAME=preinst"],
+    ["postinst", "DPKG_MAINTSCRIPT_NAME=postinst"],
+  ])(
+    "loadAndRestore with install scripts runs %s with the package and script name set",
+    async (_, nameVar) => {
+      await writeCache();
+      const [first] = INSTALL_ORDER;
+      vi.mocked(findInstallScript).mockImplementation(async (packageName, scriptType) =>
+        packageName.name === first!.name ? `/var/lib/dpkg/info/${packageName.name}.${scriptType}` : undefined,
+      );
+      const calls: TarCalls = { created: [], extracted: [], scriptEnvs: [] };
+
+      await createCache(calls).loadAndRestore(KEY, true, packageManager(calls));
+
+      const scriptEnv = calls.scriptEnvs?.find((env) => env.includes(nameVar));
+      expect(scriptEnv).toContain(`DPKG_MAINTSCRIPT_PACKAGE=${first!.name}`);
+    },
+  );
+
+  it.each([
+    ["has an arch", createPackageName("libfoo", "2.0", "amd64"), "DPKG_MAINTSCRIPT_ARCH=amd64"],
+    ["has no arch", createPackageName("libfoo", "2.0"), undefined],
+  ])(
+    "loadAndRestore with install scripts package that %s sets the arch accordingly",
+    async (_, pkg, archVar) => {
+      fs.mkdirSync(CACHE_DIR, { recursive: true });
+      await new Manifest(
+        MANIFEST.created,
+        [entryOf(pkg)],
+        KEY,
+        MANIFEST_INPUTS,
+        MANIFEST_OUTPUTS,
+      ).writeToFile(path.join(CACHE_DIR, MANIFEST_FILENAME));
+      fs.writeFileSync(archivePath(pkg), "");
+      vi.mocked(findInstallScript).mockImplementation(async (packageName, scriptType) =>
+        scriptType === "preinst" ? `/var/lib/dpkg/info/${packageName.name}.${scriptType}` : undefined,
+      );
+      const calls: TarCalls = { created: [], extracted: [], scriptEnvs: [] };
+
+      await createCache(calls).loadAndRestore(KEY, true, packageManager(calls));
+
+      const archVars = calls.scriptEnvs?.[0]?.filter((entry) => entry.startsWith("DPKG_MAINTSCRIPT_ARCH="));
+      expect(archVars).toEqual(archVar ? [archVar] : []);
+    },
+  );
 
   it("loadAndRestore with install scripts runs each found script after its archive with the dpkg action", async () => {
     await writeCache();

@@ -51,6 +51,28 @@ const INSTALL_SCRIPT_ACTIONS: Readonly<Record<InstallScriptType, string>> = {
 };
 
 /**
+ * Builds the environment dpkg gives a maintainer script on a fresh install.
+ *
+ * Helpers such as `dpkg-maintscript-helper` abort with "couldn't identify the package" without it.
+ *
+ * @param packageName Package the script belongs to.
+ * @param scriptType Maintainer script being run.
+ * @returns `NAME=value` assignments for `env`.
+ */
+function maintscriptEnv(packageName: PackageName, scriptType: InstallScriptType): string[] {
+  return [
+    `DPKG_MAINTSCRIPT_PACKAGE=${packageName.name}`,
+    `DPKG_MAINTSCRIPT_NAME=${scriptType}`,
+    // Omitted when unknown: this repo must not call dpkg to look it up.
+    ...(packageName.arch ? [`DPKG_MAINTSCRIPT_ARCH=${packageName.arch}`] : []),
+    "DPKG_MAINTSCRIPT_PACKAGE_REFCOUNT=1",
+    "DPKG_ADMINDIR=/var/lib/dpkg",
+    // Empty means no version of the package was previously installed.
+    "DPKG_RUNNING_VERSION=",
+  ];
+}
+
+/**
  * File holding the manifest of every installed package, dependencies included.
  *
  * Caches saved before the single-manifest change also hold a `manifest_main.json` (the requested
@@ -169,9 +191,19 @@ export class Cache {
     this.logger.info(
       `Running ${scriptType} script '${path.basename(scriptPath)}' for package ${packageName.serialize()}...`,
     );
-    await this.commandRunner.run("sudo", ["sh", "-x", scriptPath, INSTALL_SCRIPT_ACTIONS[scriptType]], {
-      timeoutMs: NO_TIMEOUT_MS,
-    });
+    // sudo resets the environment, so the variables are set inside it with env.
+    await this.commandRunner.run(
+      "sudo",
+      [
+        "env",
+        ...maintscriptEnv(packageName, scriptType),
+        "sh",
+        "-x",
+        scriptPath,
+        INSTALL_SCRIPT_ACTIONS[scriptType],
+      ],
+      { timeoutMs: NO_TIMEOUT_MS },
+    );
     this.logger.info(`Ran ${scriptType} script for ${packageName.name}`);
   }
 
