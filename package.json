@@ -54,7 +54,8 @@
     "check:pr": "node --experimental-strip-types ./scripts/ops/pr_checks.mts",
     "check:configs": "node --experimental-strip-types ./scripts/ops/check_configs.mts",
     "check:deps-pin": "node --experimental-strip-types ./scripts/ops/check_deps_pin.mts ts-apt",
-    "check": "npm run -s runall -- check:pr check:configs check:deps-pin",
+    "check:docs": "node --experimental-strip-types ./scripts/ops/check_doc_drift.mts",
+    "check": "npm run -s runall -- check:pr check:configs check:deps-pin check:docs",
     "dev:tsapt:link": "npm link ../ts-apt --no-save; echo \"NOTE: npm run dev:tsapt:unlink when you are finished.\"",
     "dev:tsapt:unlink": "npm unlink ts-apt --no-save && npm ci",
     "gh:auth": "gh auth status >/dev/null 2>&1 || gh auth login --web && gh auth setup-git",
@@ -108,6 +109,7 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.73.0",
     "vitest": "^4.1.10",
+    "yaml": "^2.9.1",
     "zod": "^4.4.3",
     "zodline": "^0.4.0"
   },

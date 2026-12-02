@@ -90,6 +90,13 @@ You are an expert developer focused on TypeScript, Bash, DevOps, Git, and GitHub
   bin/files entries.
 - Use `scripts/` as the home for repo-owned automation; do not refer to the old `dev_scripts/` layout.
 
+## Docs Must Not Drift
+
+- MUST update `README.md` and `CONTRIBUTING.md` in the same PR as any change to inputs, outputs, behaviour,
+  scripts, workflows, triggers, branch rules or the release flow.
+- MUST run `npm run check:docs` before pushing; it covers only scripts, links, inputs, outputs and CI
+  triggers, so reread the affected prose yourself.
+
 ## 5) ts-apt Boundary
 
 - ts-apt owns APT and dpkg logic; its local clone is `../ts-apt`.
