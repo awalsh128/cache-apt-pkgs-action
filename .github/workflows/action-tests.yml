@@ -1,4 +1,4 @@
-name: CI v1
+name: v1 - CI
 on:
   workflow_dispatch:
     inputs:
