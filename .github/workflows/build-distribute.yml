@@ -1,4 +1,4 @@
-name: Build and Release Distribute Artifacts
+name: Build and Release Distribute Artifacts v1
 on:
   push:
     tags:

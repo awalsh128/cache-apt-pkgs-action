@@ -1,4 +1,4 @@
-name: Pull Request
+name: Pull Request v1
 on:
   pull_request:
     types: [opened, synchronize]

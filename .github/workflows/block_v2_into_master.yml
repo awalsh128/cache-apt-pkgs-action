@@ -1,4 +1,4 @@
-name: Block v2 into master
+name: Block v2 into master v1
 # v1 lives on master; v2 lives on staging-2 and main-2. Fail any pull request
 # into master that comes from a v2 branch. Make this check required on master.
 on:

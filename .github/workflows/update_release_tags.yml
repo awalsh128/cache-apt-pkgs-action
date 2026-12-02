@@ -1,4 +1,4 @@
-name: Update Release Tags
+name: Update Release Tags v1
 on:
   workflow_dispatch:
     inputs:
