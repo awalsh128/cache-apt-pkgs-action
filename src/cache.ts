@@ -59,7 +59,7 @@ const INSTALL_SCRIPT_ACTIONS: Readonly<Record<InstallScriptType, string>> = {
  * @param scriptType Maintainer script being run.
  * @returns `NAME=value` assignments for `env`.
  */
-export function maintscriptEnv(packageName: PackageName, scriptType: InstallScriptType): string[] {
+function maintscriptEnv(packageName: PackageName, scriptType: InstallScriptType): string[] {
   return [
     `DPKG_MAINTSCRIPT_PACKAGE=${packageName.name}`,
     `DPKG_MAINTSCRIPT_NAME=${scriptType}`,

@@ -11,7 +11,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import winston from "winston";
 
-import { Cache, CacheKey, CACHE_DEFAULT_DIRNAME, MANIFEST_FILENAME, maintscriptEnv } from "../src/cache.js";
+import { Cache, CacheKey, CACHE_DEFAULT_DIRNAME, MANIFEST_FILENAME } from "../src/cache.js";
 import { Manifest, ManifestEntry } from "../src/manifest.js";
 import { ActionPackageNames, findInstallScript } from "../src/packages.js";
 import { MANIFEST_INPUTS, MANIFEST_OUTPUTS } from "./manifest-fixtures.js";
@@ -390,33 +390,53 @@ describe("Cache", () => {
     expect(calls.events).not.toContain("ldconfig");
   });
 
-  it("loadAndRestore with install scripts runs scripts with the environment dpkg provides", async () => {
-    await writeCache();
-    const [first] = INSTALL_ORDER;
-    vi.mocked(findInstallScript).mockImplementation(async (packageName, scriptType) =>
-      packageName.name === first!.name ? `/var/lib/dpkg/info/${packageName.name}.${scriptType}` : undefined,
-    );
-    const calls: TarCalls = { created: [], extracted: [], scriptEnvs: [] };
+  // Regression: #323, dpkg-maintscript-helper aborted because DPKG_MAINTSCRIPT_PACKAGE was unset.
+  it.each([
+    ["preinst", "DPKG_MAINTSCRIPT_NAME=preinst"],
+    ["postinst", "DPKG_MAINTSCRIPT_NAME=postinst"],
+  ])(
+    "loadAndRestore with install scripts runs %s with the package and script name set",
+    async (_, nameVar) => {
+      await writeCache();
+      const [first] = INSTALL_ORDER;
+      vi.mocked(findInstallScript).mockImplementation(async (packageName, scriptType) =>
+        packageName.name === first!.name ? `/var/lib/dpkg/info/${packageName.name}.${scriptType}` : undefined,
+      );
+      const calls: TarCalls = { created: [], extracted: [], scriptEnvs: [] };
 
-    await createCache(calls).loadAndRestore(KEY, true, packageManager(calls));
+      await createCache(calls).loadAndRestore(KEY, true, packageManager(calls));
 
-    expect(calls.scriptEnvs?.map((env) => env.slice(0, 2))).toEqual([
-      [`DPKG_MAINTSCRIPT_PACKAGE=${first!.name}`, "DPKG_MAINTSCRIPT_NAME=preinst"],
-      [`DPKG_MAINTSCRIPT_PACKAGE=${first!.name}`, "DPKG_MAINTSCRIPT_NAME=postinst"],
-    ]);
-  });
+      const scriptEnv = calls.scriptEnvs?.find((env) => env.includes(nameVar));
+      expect(scriptEnv).toContain(`DPKG_MAINTSCRIPT_PACKAGE=${first!.name}`);
+    },
+  );
 
-  it("maintscriptEnv package with arch includes the arch", () => {
-    const env = maintscriptEnv(createPackageName("libfoo", "2.0", "amd64"), "preinst");
+  it.each([
+    ["has an arch", createPackageName("libfoo", "2.0", "amd64"), "DPKG_MAINTSCRIPT_ARCH=amd64"],
+    ["has no arch", createPackageName("libfoo", "2.0"), undefined],
+  ])(
+    "loadAndRestore with install scripts package that %s sets the arch accordingly",
+    async (_, pkg, archVar) => {
+      fs.mkdirSync(CACHE_DIR, { recursive: true });
+      await new Manifest(
+        MANIFEST.created,
+        [entryOf(pkg)],
+        KEY,
+        MANIFEST_INPUTS,
+        MANIFEST_OUTPUTS,
+      ).writeToFile(path.join(CACHE_DIR, MANIFEST_FILENAME));
+      fs.writeFileSync(archivePath(pkg), "");
+      vi.mocked(findInstallScript).mockImplementation(async (packageName, scriptType) =>
+        scriptType === "preinst" ? `/var/lib/dpkg/info/${packageName.name}.${scriptType}` : undefined,
+      );
+      const calls: TarCalls = { created: [], extracted: [], scriptEnvs: [] };
 
-    expect(env).toContain("DPKG_MAINTSCRIPT_ARCH=amd64");
-  });
+      await createCache(calls).loadAndRestore(KEY, true, packageManager(calls));
 
-  it("maintscriptEnv package without arch omits the arch", () => {
-    const env = maintscriptEnv(createPackageName("libfoo", "2.0"), "preinst");
-
-    expect(env.some((entry) => entry.startsWith("DPKG_MAINTSCRIPT_ARCH="))).toBe(false);
-  });
+      const archVars = calls.scriptEnvs?.[0]?.filter((entry) => entry.startsWith("DPKG_MAINTSCRIPT_ARCH="));
+      expect(archVars).toEqual(archVar ? [archVar] : []);
+    },
+  );
 
   it("loadAndRestore with install scripts runs each found script after its archive with the dpkg action", async () => {
     await writeCache();
