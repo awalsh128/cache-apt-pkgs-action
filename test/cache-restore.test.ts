@@ -11,7 +11,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import winston from "winston";
 
-import { Cache, CacheKey, CACHE_DEFAULT_DIRNAME, MANIFEST_FILENAME } from "../src/cache.js";
+import { Cache, CacheKey, CACHE_DEFAULT_DIRNAME, MANIFEST_FILENAME, maintscriptEnv } from "../src/cache.js";
 import { Manifest, ManifestEntry } from "../src/manifest.js";
 import { ActionPackageNames, findInstallScript } from "../src/packages.js";
 import { MANIFEST_INPUTS, MANIFEST_OUTPUTS } from "./manifest-fixtures.js";
@@ -95,6 +95,8 @@ interface TarCalls {
   events?: string[];
   /** Alternatives registered through the package manager. */
   registered?: Alternative[];
+  /** Environment assignments each install script ran with. */
+  scriptEnvs?: string[][];
 }
 
 const argValue = (args: string[], flag: string) =>
@@ -116,9 +118,11 @@ function recordTar(calls: TarCalls) {
     if (args[0] === "ldconfig") {
       calls.events?.push("ldconfig");
     }
-    // Install scripts run as `sh -x <script> <action>`.
-    if (args[0] === "sh" && args[1] === "-x") {
-      calls.events?.push(`script ${path.basename(args[2] ?? "")} ${args[3]}`);
+    // Install scripts run as `env <VAR=value>... sh -x <script> <action>`.
+    if (args[0] === "env") {
+      const sh = args.indexOf("sh");
+      calls.scriptEnvs?.push(args.slice(1, sh));
+      calls.events?.push(`script ${path.basename(args[sh + 2] ?? "")} ${args[sh + 3]}`);
     }
     return { cmdLine: "", stdout: "", stderr: "", exitCode: 0 };
   });
@@ -384,6 +388,34 @@ describe("Cache", () => {
     expect(manifest?.entries).toHaveLength(1);
     expect(calls.extractCommands).toBeUndefined();
     expect(calls.events).not.toContain("ldconfig");
+  });
+
+  it("loadAndRestore with install scripts runs scripts with the environment dpkg provides", async () => {
+    await writeCache();
+    const [first] = INSTALL_ORDER;
+    vi.mocked(findInstallScript).mockImplementation(async (packageName, scriptType) =>
+      packageName.name === first!.name ? `/var/lib/dpkg/info/${packageName.name}.${scriptType}` : undefined,
+    );
+    const calls: TarCalls = { created: [], extracted: [], scriptEnvs: [] };
+
+    await createCache(calls).loadAndRestore(KEY, true, packageManager(calls));
+
+    expect(calls.scriptEnvs?.map((env) => env.slice(0, 2))).toEqual([
+      [`DPKG_MAINTSCRIPT_PACKAGE=${first!.name}`, "DPKG_MAINTSCRIPT_NAME=preinst"],
+      [`DPKG_MAINTSCRIPT_PACKAGE=${first!.name}`, "DPKG_MAINTSCRIPT_NAME=postinst"],
+    ]);
+  });
+
+  it("maintscriptEnv package with arch includes the arch", () => {
+    const env = maintscriptEnv(createPackageName("libfoo", "2.0", "amd64"), "preinst");
+
+    expect(env).toContain("DPKG_MAINTSCRIPT_ARCH=amd64");
+  });
+
+  it("maintscriptEnv package without arch omits the arch", () => {
+    const env = maintscriptEnv(createPackageName("libfoo", "2.0"), "preinst");
+
+    expect(env.some((entry) => entry.startsWith("DPKG_MAINTSCRIPT_ARCH="))).toBe(false);
   });
 
   it("loadAndRestore with install scripts runs each found script after its archive with the dpkg action", async () => {
