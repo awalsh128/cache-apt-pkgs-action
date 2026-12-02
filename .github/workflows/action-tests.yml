@@ -9,6 +9,7 @@ on:
         default: true
   repository_dispatch:
   push:
+    branches: [master]
   pull_request:
 
 env:
@@ -17,7 +18,32 @@ env:
   SHELLOPTS: errexit:pipefail
 
 jobs:
+  unit:
+    name: Go build, test and lint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Setup Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: "go.mod"
+
+      - name: Build and test
+        run: |
+          go build -v ./...
+          go test -v ./...
+
+      - name: Lint
+        uses: golangci/golangci-lint-action@d583c34f0599d37dbac4a198b9c83201be380893 # v9.3.0
+        with:
+          version: v2.14.0
+
   build_binaries:
+    needs: [unit]
     uses: ./.github/workflows/build-distribute.yml
 
   # All other jobs should depend on build_binaries (if run) or check_distribute (if not needed)
