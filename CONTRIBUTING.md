@@ -21,7 +21,8 @@ To authenticate with GitHub (and set up git to use those credentials) run `npm r
 
 Primary CI is defined in [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
-- Triggers: `pull_request`, nightly `schedule`, and `workflow_dispatch`.
+- Triggers: `push` to `staging-2` and `main-2`, `pull_request`, nightly `schedule`, `workflow_dispatch`, and
+  `repository_dispatch`.
 - This workflow is the merge gate for PRs; it does not publish releases.
 - Job groups by concern:
   - Setup and build artifact reuse via [.github/actions/setup/action.yml](.github/actions/setup/action.yml).
@@ -32,8 +33,8 @@ Primary CI is defined in [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ### Branches and Release Flow
 
-`master` is frozen for v1 and is never changed. v2 uses two protected branches (rulesets in
-[.github/rulesets](.github/rulesets)):
+`master` holds v1, which takes only maintenance changes through its own pull requests; v2 branches are never
+merged into it. v2 uses two protected branches (rulesets in [.github/rulesets](.github/rulesets)):
 
 - `staging-2`: pull requests target it. Squash merge only, with a Conventional Commit title. Requires the
   `ci-passed` and `check-branch` status checks.
@@ -96,17 +97,8 @@ Repository scripts are grouped under [scripts/dev](scripts/dev), [scripts/ops](s
 
 ## Integration Test Notes
 
-Integration test suite is [test/ubuntu.integration.test.ts](test/ubuntu.integration.test.ts).
-
-- These tests execute real APT commands and are environment-sensitive.
-- They are intentionally narrower than unit tests to keep runtime manageable.
-- Mutating package operations should use locking for safety when applicable.
-
-## Docs and Publishing
-
-- API docs are generated into [docs/api](docs/api) and are generated during the release process, not committed
-  to source.
-- Release workflow publishes package artifacts and deploys docs via GitHub Pages.
+The integration jobs in [ci.yml](.github/workflows/ci.yml) run the built bundle as the action (`uses: ./`)
+with real APT packages. APT and dpkg behaviour is tested in ts-apt.
 
 ## Operational Concerns
 
@@ -116,14 +108,9 @@ Integration test suite is [test/ubuntu.integration.test.ts](test/ubuntu.integrat
   [.github/dependabot.yml](.github/dependabot.yml)); review those PRs with care and validate in CI.
 - Prefer full commit SHA pinning for all third-party GitHub Actions.
 - Repository settings, rulesets, variables, and tags are synchronized via `scripts/repo-settings/gh-sync.mts`.
-- Repository settings are tracked in [.github/repo-settings.json](.github/repo-settings.json) and can be
-  applied with `npm run repo:settings:upload`.
-- Repository rulesets are tracked in [.github/repo-rulesets.json](.github/repo-rulesets.json) and can be
-  applied with `npm run repo:rulesets:upload`.
-- Repository variables are tracked in `.github/repo-vars.json` and can be applied with
-  `npm run repo:vars:upload`.
-- Repository tags are tracked in `.github/repo-tags.json` and can be applied with `npm run repo:tags:upload`.
-- Use `npm run repo:all:download` and `npm run repo:all:upload` to synchronize every tracked GitHub metadata
-  target in one pass.
+- Download writes to `.github/repo-<target>.json` and upload applies it: `npm run repo:settings:upload`,
+  `repo:rulesets:upload`, `repo:vars:upload` and `repo:tags:upload`. These files are gitignored.
+- Use `npm run repo:all:download` and `npm run repo:all:upload` to synchronize every GitHub metadata target in
+  one pass.
 - Prefer explicit status checks and branch protections over informal merge discipline.
 - Keep release automation branch-based and semantic-release driven.

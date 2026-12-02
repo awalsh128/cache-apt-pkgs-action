@@ -112,6 +112,10 @@ jobs:
         shell: bash
         run: npm run typecheck
 
+      - name: Check documentation drift
+        shell: bash
+        run: npm run check:docs
+
   action-deps-pinned:
     runs-on: ubuntu-24.04
     needs: setup-and-cache
