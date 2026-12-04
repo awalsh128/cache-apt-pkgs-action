@@ -95,6 +95,8 @@ interface TarCalls {
   events?: string[];
   /** Alternatives registered through the package manager. */
   registered?: Alternative[];
+  /** Directories created. */
+  directories?: string[];
   /** Environment assignments each install script ran with. */
   scriptEnvs?: string[][];
 }
@@ -114,6 +116,10 @@ function recordTar(calls: TarCalls) {
       calls.extracted.push(...args.slice(4));
       calls.extractCommands = (calls.extractCommands ?? 0) + 1;
       calls.events?.push(...args.slice(4).map((archive) => `extract ${path.basename(archive)}`));
+    }
+    if (args[0] === "mkdir") {
+      calls.directories?.push(...args.slice(args.indexOf("--") + 1));
+      calls.events?.push("mkdir");
     }
     if (args[0] === "ldconfig") {
       calls.events?.push("ldconfig");
@@ -234,11 +240,31 @@ describe("Cache", () => {
         expect(calls.registered).toEqual([ALTERNATIVE]);
         expect(calls.events).toEqual([
           `extract ${path.basename(archivePath(REQUESTED_PACKAGE))}`,
+          "mkdir",
           "alternatives",
           "ldconfig",
         ]);
       },
     );
+
+    // Regression: #336
+    it("loadAndRestore alternatives with slaves creates each link directory once", async () => {
+      await writeCacheWithAlternatives([
+        {
+          ...ALTERNATIVE,
+          link: "/usr/share/sounds/sf3/default-GM.sf3",
+          slaves: [
+            { name: "slave.1", link: "/usr/share/man/man1/slave.1.gz", path: "/usr/share/slave.1.gz" },
+            { name: "slave.sf3", link: "/usr/share/sounds/sf3/slave.sf3", path: "/usr/share/slave.sf3" },
+          ],
+        },
+      ]);
+      const calls: TarCalls = { created: [], extracted: [], directories: [] };
+
+      await createCache(calls).loadAndRestore(KEY, false, packageManager(calls));
+
+      expect(calls.directories).toEqual(["/usr/share/sounds/sf3", "/usr/share/man/man1"]);
+    });
 
     it("loadAndRestore manifest without alternatives registers none", async () => {
       await writeCache();
@@ -247,6 +273,7 @@ describe("Cache", () => {
       await createCache(calls).loadAndRestore(KEY, false, packageManager(calls));
 
       expect(calls.events).not.toContain("alternatives");
+      expect(calls.events).not.toContain("mkdir");
     });
 
     it("loadAndRestore registration fails throws without running ldconfig", async () => {
