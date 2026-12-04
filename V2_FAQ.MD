@@ -57,7 +57,8 @@ version that supports it (GitHub-hosted runners already do).
 ## Some internal changes
 
 - Logging uses native GitHub calls that will result in run annotations.
-- Output is more verbose than v1.
+- Output is more verbose than v1. Package queries and their output (e.g. the installed file lists) are shown
+  only when debugging. The uploaded log files always include them.
 - When `debug` is on (or a run fails), the manifests, the cache key and the logs are uploaded as a workflow
   artifact.
 - Debug mode can either be specified via an input parameter `debug` or

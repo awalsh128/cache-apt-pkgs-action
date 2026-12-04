@@ -26,7 +26,7 @@ installing them again. It is built on
   pulls in).
 - 🔑 Keeps one cache for each package list, `version` label and architecture.
 - 🧾 Reports the exact installed versions as outputs, for audit logs.
-- 🔍 Uploads the logs and manifests as an artifact when `debug` is on.
+- 🔍 Uploads the logs and manifests as an artifact when `debug` is on or the run fails.
 
 <!-- prettier-ignore -->
 <p align="center">
@@ -79,7 +79,7 @@ runners need a runner version that supports it. GitHub-hosted runners already do
 | `version`                 | Cache version label. Each label has its own cache, so change it to start a fresh one. It can't contain spaces.                          | No       | `""`    |
 | `execute_install_scripts` | Run each package's `preinst` and `postinst` script after a restore. See [Non-file dependencies](docs/caveats.md#non-file-dependencies). | No       | `false` |
 | `empty_packages_behavior` | What to do when `packages` is empty: `error` fails the action, `warn` logs a warning and skips, `ignore` skips quietly.                 | No       | `error` |
-| `debug`                   | Log more detail and upload the logs and manifests as a workflow artifact (a failed run uploads them anyway). Costs a little time.       | No       | `false` |
+| `debug`                   | Show package queries and their output in the job log, and upload the logs and manifests as an artifact. Costs a little time.            | No       | `false` |
 
 ### Outputs
 

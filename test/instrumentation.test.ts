@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@actions/core", () => ({
   debug: vi.fn(),
+  isDebug: vi.fn(),
   info: vi.fn(),
   warning: vi.fn(),
   error: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("@actions/core", () => ({
 describe("instrumentation", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.resetAllMocks();
     vi.unstubAllEnvs();
   });
 
@@ -108,10 +110,20 @@ describe("instrumentation", () => {
       expect(workflowLogFn).toHaveBeenCalledWith("to the workflow log");
     });
 
-    it("appLogger debug message with debug on is written to the workflow log as debug", async () => {
+    it("appLogger debug message with runner step debug is written to the workflow log as debug", async () => {
+      vi.mocked(core.isDebug).mockReturnValue(true);
+
       await withInstruments((instruments) => instruments.appLogger.debug("shown in step debug"), true);
 
       expect(core.debug).toHaveBeenCalledWith("shown in step debug");
+    });
+
+    // The runner hides core.debug without step debug logging, so the debug input alone needs core.info.
+    // Regression: awalsh128/cache-apt-pkgs-action#334
+    it("appLogger debug message with only the debug input is written to the workflow log", async () => {
+      await withInstruments((instruments) => instruments.appLogger.debug("query output"), true);
+
+      expect(core.info).toHaveBeenCalledWith("query output");
     });
 
     it("appLogger message at a level without a workflow log equivalent is written as an error", async () => {
@@ -123,7 +135,43 @@ describe("instrumentation", () => {
     it("appLogger debug message with debug off is not written to the workflow log", async () => {
       await withInstruments((instruments) => instruments.appLogger.debug("hidden"));
 
-      expect(core.debug).not.toHaveBeenCalledWith("hidden");
+      expect(core.debug).not.toHaveBeenCalled();
+      expect(core.info).not.toHaveBeenCalled();
+    });
+
+    // Regression: awalsh128/cache-apt-pkgs-action#334
+    it.each([
+      ["appLogger", "capa_app.log"],
+      ["execLogger", "capa_exec.log"],
+    ] as const)("%s debug message with debug off is written to %s", async (loggerName, filename) => {
+      const home = fs.mkdtempSync(path.join(os.tmpdir(), "instruments-test-"));
+      vi.stubEnv("HOME", home);
+      const instruments = new Instruments(CACHE_DIRNAME, false);
+
+      instruments[loggerName].debug("query output");
+
+      await vi.waitFor(() =>
+        expect(fs.readFileSync(path.join(instruments.cacheDirPath, filename), "utf8")).toContain(
+          "query output",
+        ),
+      );
+      instruments.appLogger.end();
+      instruments.execLogger.end();
+      fs.rmSync(home, { recursive: true, force: true });
+    });
+
+    it.each([
+      [false, 0],
+      [true, 1],
+    ])("execLogger debug message with debug %s reaches the console %i times", async (debug, times) => {
+      // Winston's Console transport writes to console._stdout when present, otherwise console.log.
+      const consoleStreams = console as unknown as { _stdout: NodeJS.WritableStream };
+      const write = vi.spyOn(consoleStreams._stdout ?? process.stdout, "write").mockReturnValue(true);
+
+      await withInstruments((instruments) => instruments.execLogger.debug("query output"), debug);
+
+      const written = write.mock.calls.filter(([chunk]) => String(chunk).includes("query output"));
+      expect(written).toHaveLength(times);
     });
   });
 

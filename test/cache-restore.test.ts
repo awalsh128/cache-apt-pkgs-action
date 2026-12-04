@@ -292,6 +292,18 @@ describe("Cache", () => {
     expect(calls.created).toEqual(INSTALL_ORDER.map((pkg) => [archivePath(pkg), filesOf(pkg)]));
   });
 
+  // Regression: awalsh128/cache-apt-pkgs-action#334
+  it("archiveAndSave packages with files runs the per-package commands at debug log level", async () => {
+    const run = recordTar({ created: [], extracted: [] });
+    const cache = new Cache({ run } as never, winston.createLogger({ silent: true }), CACHE_DEFAULT_DIRNAME);
+
+    await cache.archiveAndSave(MANIFEST);
+
+    expect(run.mock.calls.map(([, , options]) => options?.logLevel)).toEqual(
+      run.mock.calls.map(() => "debug"),
+    );
+  });
+
   it("archiveAndSave manifest written records package files", async () => {
     await createCache().archiveAndSave(MANIFEST);
 
