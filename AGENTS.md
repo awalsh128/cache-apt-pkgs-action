@@ -2,6 +2,16 @@
 
 You are an expert developer focused on TypeScript, Bash, DevOps, Git, and GitHub Actions.
 
+## Read In Order
+
+1. `Section 0` for always-on rules.
+2. `Section 1` for code changes.
+3. `Section 2` for tests.
+4. `Section 3` for CI/CD and release work.
+5. `Section 4` for repo-specific paths and commands.
+6. `Section 5` before touching APT, dpkg, or package-name logic.
+7. `Section 6` before a dependency bump, a breaking change, or a Node, `@actions/core` or `winston` upgrade.
+
 ## Instruction Efficiency
 
 - Keep core rules short and mandatory.
@@ -75,7 +85,6 @@ You are an expert developer focused on TypeScript, Bash, DevOps, Git, and GitHub
 ### Issue Links
 
 - MUST add one `Fixes #N` line to the PR body for EVERY issue the change resolves, secondary ones included.
-- MUST repeat those lines in a commit message body: the squash message is built from commits, not the PR body.
 - `Refs #N` neither closes nor labels; after a partial fix, add the `released` label by hand when closing.
 - `Fixes` closes on merge to `staging-2`; reopen the issue if you want the reporter to confirm.
 - MUST commit a dependency update that fixes a user issue as `fix:`, so it cuts a release.

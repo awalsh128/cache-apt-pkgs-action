@@ -90,8 +90,6 @@ Only closing-keyword links make semantic-release comment on an issue and label i
 `released on @next` for a release candidate).
 
 - Add one `Fixes #N` line to the PR body for every issue the change resolves, including secondary ones.
-- Repeat those lines in a commit message body. The squash message is built from the commit messages, not the
-  PR body, so check they are still there when you merge.
 - `Refs #N` neither closes nor labels. If you use it for a partial fix, add the label by hand when you close
   the issue.
 - `Fixes` also closes the issue as soon as the PR merges into `staging-2`. Reopen it if you want the reporter
