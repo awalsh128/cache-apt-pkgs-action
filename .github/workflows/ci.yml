@@ -627,13 +627,8 @@ jobs:
     needs: [setup-and-cache]
     name: "Alternative link in a directory postinst creates, install phase (regression issue #336)."
     steps:
-      - name: Download Action Bundle
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: action-bundle-${{ github.event.pull_request.head.sha || github.sha }}
-          path: .
-      - name: Use archive.ubuntu.com instead of the stalling Azure mirror
-        uses: ./.github/actions/use-archive-mirror
+      - *checkout_actions
+      - uses: ./.github/actions/integration-setup
       - uses: ./
         with:
           packages: timgm6mb-soundfont
@@ -647,13 +642,8 @@ jobs:
     needs: [regression_336_install]
     name: "Alternative link in a directory postinst creates, restore phase (regression issue #336)."
     steps:
-      - name: Download Action Bundle
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: action-bundle-${{ github.event.pull_request.head.sha || github.sha }}
-          path: .
-      - name: Use archive.ubuntu.com instead of the stalling Azure mirror
-        uses: ./.github/actions/use-archive-mirror
+      - *checkout_actions
+      - uses: ./.github/actions/integration-setup
       # If the runner image has the directory already, this job proves nothing.
       - name: Require that the runner image doesn't already have the directory
         run: |
@@ -669,12 +659,7 @@ jobs:
           packages: timgm6mb-soundfont
           version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_336
           debug: ${{ env.DEBUG }}
-      - name: Verify cache hit
-        if: steps.execute.outputs.cache-hit != 'true'
-        run: |
-          echo "cache-hit = ${{ steps.execute.outputs.cache-hit }}"
-          exit 1
-        shell: bash
+      - *verify_cache_hit
       - name: Verify the alternatives links were restored
         run: |
           set -euo pipefail
