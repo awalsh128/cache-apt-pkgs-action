@@ -71,16 +71,21 @@ export class Artifacts {
   }
 }
 
+/** Lowest level shown in the job log. The log files always accept debug, so the artifact is complete. */
+function jobLogLevel(debug: boolean): "debug" | "info" {
+  return debug ? "debug" : "info";
+}
+
 /** Create the logger used for command line execution */
 function createExecLogger(debug: boolean, filepath: string): winston.Logger {
   const logger = winston.createLogger({
-    level: debug ? "debug" : "info",
+    level: "debug",
     format: winston.format.combine(
       winston.format.colorize(),
       winston.format.printf(({ level, message }) => `${level}: ${message}`),
     ),
     transports: [
-      new winston.transports.Console(),
+      new winston.transports.Console({ level: jobLogLevel(debug) }),
       createStream(
         filepath,
         winston.format.combine(
@@ -101,13 +106,20 @@ function createExecLogger(debug: boolean, filepath: string): winston.Logger {
  * A logger's own `logged` event is not emitted by winston (only a transport emits it), so a listener on the
  * logger never ran and none of the action's messages reached the workflow log. A transport receives every
  * line the logger accepts, after the level filter.
+ *
+ * A debug line only gets here when debugging is on. The runner hides `core.debug` unless step debug logging
+ * is on, so with just the `debug` input the line is written as a normal one.
  */
 class ActionsCoreTransport extends Transport {
   log(info: { level: string; message: unknown }, callback: () => void): void {
     const message = String(info.message);
     switch (info.level) {
       case "debug":
-        core.debug(message);
+        if (core.isDebug()) {
+          core.debug(message);
+        } else {
+          core.info(message);
+        }
         break;
       case "info":
         core.info(message);
@@ -129,10 +141,10 @@ class ActionsCoreTransport extends Transport {
 /** Create the logger used for GitHub Actions integration. */
 function createGitHubLogger(debug: boolean, filepath: string): winston.Logger {
   return winston.createLogger({
-    level: debug ? "debug" : "info",
+    level: "debug",
     transports: [
       createStream(filepath, winston.format.combine(winston.format.timestamp(), winston.format.json())),
-      new ActionsCoreTransport(),
+      new ActionsCoreTransport({ level: jobLogLevel(debug) }),
     ],
   });
 }

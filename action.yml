@@ -31,7 +31,7 @@ inputs:
     required: false
     default: "error"
   debug:
-    description: "Enable debugging when there are issues with action. Also uploads the action logs and manifests as a workflow artifact, which is otherwise done only when the action fails. Minor performance penalty."
+    description: "Enable debugging when there are issues with action. Shows package queries and their output in the job log, and uploads the action logs and manifests as a workflow artifact, which is otherwise done only when the action fails. Minor performance penalty."
     required: false
     default: "false"
 

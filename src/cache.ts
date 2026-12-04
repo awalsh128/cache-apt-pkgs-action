@@ -185,7 +185,7 @@ export class Cache {
   private async runInstallScript(packageName: PackageName, scriptType: InstallScriptType): Promise<void> {
     const scriptPath = await findInstallScript(packageName, scriptType, "/");
     if (!scriptPath) {
-      this.logger.info(`No ${scriptType} script found for package ${packageName.serialize()}, skipping`);
+      this.logger.debug(`No ${scriptType} script found for package ${packageName.serialize()}, skipping`);
       return;
     }
     this.logger.info(
@@ -324,6 +324,8 @@ export class Cache {
     }
     await this.commandRunner.run("sudo", ["sh", "-c", EXTRACT_ARCHIVES_SCRIPT, "sh", ...archivePaths], {
       timeoutMs: NO_TIMEOUT_MS,
+      // The command line names every archive.
+      logLevel: "debug",
     });
   }
 
@@ -365,11 +367,18 @@ export class Cache {
         "--verbatim-files-from",
         "--files-from=-",
       ],
-      { input: manifestEntry.filepaths.join("\0"), timeoutMs: NO_TIMEOUT_MS },
+      // One of these per package, so only "Archiving package" above is worth the job log.
+      { input: manifestEntry.filepaths.join("\0"), timeoutMs: NO_TIMEOUT_MS, logLevel: "debug" },
     );
     // Hand the archive back to the runner user so the cache save can manage it.
-    await this.commandRunner.run("sudo", ["chown", `${os.userInfo().uid}:${os.userInfo().gid}`, archivePath]);
-    this.logger.info(
+    await this.commandRunner.run(
+      "sudo",
+      ["chown", `${os.userInfo().uid}:${os.userInfo().gid}`, archivePath],
+      {
+        logLevel: "debug",
+      },
+    );
+    this.logger.debug(
       `Archive created for package ${manifestEntry.packageName.serialize()} at ${archivePath}`,
     );
   }
