@@ -112,6 +112,10 @@ Repository scripts are grouped under [scripts/dev](scripts/dev), [scripts/ops](s
 The integration jobs in [ci.yml](.github/workflows/ci.yml) run the built bundle as the action (`uses: ./`)
 with real APT packages. APT and dpkg behaviour is tested in ts-apt.
 
+Start a new integration job with the `*checkout_actions` step and
+[integration-setup](.github/actions/integration-setup/action.yml), which downloads the bundle and points apt
+at archive.ubuntu.com instead of the Azure mirror.
+
 ## Operational Concerns
 
 - Node.js baseline is managed in [package.json](package.json) engines.
