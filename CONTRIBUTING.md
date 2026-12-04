@@ -84,6 +84,18 @@ git commit -m "feat(manager): add availability check"
 git commit -m "feat!: remove deprecated API"
 ```
 
+### Linking Issues
+
+Only closing-keyword links make semantic-release comment on an issue and label it `released` (or
+`released on @next` for a release candidate).
+
+- Add one `Fixes #N` line to the PR body for every issue the change resolves, including secondary ones.
+- `Refs #N` neither closes nor labels. If you use it for a partial fix, add the label by hand when you close
+  the issue.
+- `Fixes` also closes the issue as soon as the PR merges into `staging-2`. Reopen it if you want the reporter
+  to confirm the fix.
+- Commit a dependency update that fixes a user issue as `fix:` so it cuts a release; `build(deps):` does not.
+
 ## Repository Scripts
 
 Repository scripts are grouped under [scripts/dev](scripts/dev), [scripts/ops](scripts/ops) and

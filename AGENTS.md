@@ -83,6 +83,13 @@ You are an expert developer focused on TypeScript, Bash, DevOps, Git, and GitHub
 - Keep release automation compatible with the Octo STS app bypass on the `main-2` and release tag rulesets
   (`.github/rulesets/`).
 
+### Issue Links
+
+- MUST add one `Fixes #N` line to the PR body for EVERY issue the change resolves, secondary ones included.
+- `Refs #N` neither closes nor labels; after a partial fix, add the `released` label by hand when closing.
+- `Fixes` closes on merge to `staging-2`; reopen the issue if you want the reporter to confirm.
+- MUST commit a dependency update that fixes a user issue as `fix:`, so it cuts a release.
+
 ## 4) Repo Paths And Commands
 
 - Use `scripts/dev/` for development tooling.
