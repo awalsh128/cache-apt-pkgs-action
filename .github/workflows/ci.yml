@@ -622,6 +622,52 @@ jobs:
           ldconfig -p | grep -F "libblas.so.3 ("
         shell: bash
 
+  regression_336_install:
+    runs-on: ubuntu-24.04
+    needs: [setup-and-cache]
+    name: "Alternative link in a directory postinst creates, install phase (regression issue #336)."
+    steps:
+      - *checkout_actions
+      - uses: ./.github/actions/integration-setup
+      - uses: ./
+        with:
+          packages: timgm6mb-soundfont
+          version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_336
+          debug: ${{ env.DEBUG }}
+
+  # timgm6mb-soundfont's postinst creates /usr/share/sounds/sf3 for one of its alternatives. The package
+  # doesn't ship the directory, so a restore has to create it before registering.
+  regression_336_restore:
+    runs-on: ubuntu-24.04
+    needs: [regression_336_install]
+    name: "Alternative link in a directory postinst creates, restore phase (regression issue #336)."
+    steps:
+      - *checkout_actions
+      - uses: ./.github/actions/integration-setup
+      # If the runner image has the directory already, this job proves nothing.
+      - name: Require that the runner image doesn't already have the directory
+        run: |
+          if [[ -e /usr/share/sounds/sf3 ]]; then
+            echo "::error::/usr/share/sounds/sf3 already exists on this runner image, so this job can't tell a restore from the image."
+            exit 1
+          fi
+        shell: bash
+      - name: Execute
+        id: execute
+        uses: ./
+        with:
+          packages: timgm6mb-soundfont
+          version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_336
+          debug: ${{ env.DEBUG }}
+      - *verify_cache_hit
+      - name: Verify the alternatives links were restored
+        run: |
+          set -euo pipefail
+          # readlink -e fails when a link is missing or dangling.
+          readlink -e /usr/share/sounds/sf2/default-GM.sf2
+          readlink -e /usr/share/sounds/sf3/default-GM.sf3
+        shell: bash
+
   regression_167_install:
     runs-on: ubuntu-24.04
     needs: [setup-and-cache]
@@ -735,6 +781,8 @@ jobs:
         regression_260_restore,
         regression_167_install,
         regression_167_restore,
+        regression_336_install,
+        regression_336_restore,
         multi_arch_cache_key,
         virtual_package,
       ]

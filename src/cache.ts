@@ -6,7 +6,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { ActionPackageNames, findInstallScript } from "./packages.js";
 import { Manifest, ManifestEntry } from "./manifest.js";
-import { CommandRunner, PackageManager, PackageName } from "ts-apt";
+import { Alternative, CommandRunner, PackageManager, PackageName } from "ts-apt";
 
 export const CACHE_DEFAULT_DIRNAME = "cache-apt-pkgs";
 export const CACHE_KEY_FILENAME = "cache_key.md5";
@@ -279,6 +279,21 @@ export class Cache {
   }
 
   /**
+   * Creates the directories the alternatives' links go in.
+   *
+   * `update-alternatives` fails when one is missing. A package can leave such a directory out of its files
+   * and create it in `postinst` (e.g. `timgm6mb-soundfont` and `/usr/share/sounds/sf3`, see issue #336),
+   * so extracting the archives doesn't bring it back.
+   *
+   * @param alternatives Alternatives about to be registered.
+   */
+  private async createLinkDirectories(alternatives: readonly Alternative[]): Promise<void> {
+    const links = alternatives.flatMap((alternative) => [alternative, ...alternative.slaves]);
+    const directories = new Set(links.map(({ link }) => path.posix.dirname(link)));
+    await this.commandRunner.run("sudo", ["mkdir", "-p", "--", ...directories], { logLevel: "debug" });
+  }
+
+  /**
    * Runs what dpkg's triggers and `postinst` scripts would have done, which an extract alone doesn't.
    *
    * Alternatives go first so the linker cache that `ldconfig` rebuilds sees their links (see issue #260).
@@ -298,6 +313,7 @@ export class Cache {
     const alternatives = manifest.entries.flatMap((entry) => entry.alternatives);
     if (alternatives.length > 0) {
       this.logger.info(`Registering ${alternatives.length} alternatives...`);
+      await this.createLinkDirectories(alternatives);
       await packageManager.installAlternatives(alternatives);
     }
 

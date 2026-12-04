@@ -8,7 +8,9 @@ The action caches a package as a set of files. Some packages need more than that
 
 - A restore only extracts files. Two things that `apt install` does afterwards are handled for you:
   - The action registers again the `update-alternatives` entries each package created (e.g.
-    `/usr/bin/identify`), see [#260](https://github.com/awalsh128/cache-apt-pkgs-action/issues/260).
+    `/usr/bin/identify`), see [#260](https://github.com/awalsh128/cache-apt-pkgs-action/issues/260). Missing
+    directories for their links are created first, see
+    [#336](https://github.com/awalsh128/cache-apt-pkgs-action/issues/336).
   - It runs `ldconfig` once after extracting, so libraries in directories registered through
     `/etc/ld.so.conf.d` are found.
 - The Debian package database is not updated, so `dpkg -s` reports a restored package as not installed. Other
