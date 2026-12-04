@@ -405,7 +405,9 @@ export class Cache {
     }
     await fs.mkdir(this.path, { recursive: true });
 
-    this.logger.info(`Writing cache key to ${path.join(this.path, CACHE_KEY_FILENAME)} with ${key}...`);
+    this.logger.info(`Writing cache key ${key.hash} to ${path.join(this.path, CACHE_KEY_FILENAME)}...`);
+    // The key input names every package over several lines.
+    this.logger.debug(`Cache key: ${key}`);
     await fs.writeFile(path.join(this.path, CACHE_KEY_FILENAME), key.hash, "utf8");
     this.logger.info(`Wrote cache key`);
 
