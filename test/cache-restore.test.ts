@@ -95,6 +95,8 @@ interface TarCalls {
   events?: string[];
   /** Alternatives registered through the package manager. */
   registered?: Alternative[];
+  /** Options `mkdir` ran with. */
+  mkdirFlags?: string[];
   /** Directories created. */
   directories?: string[];
   /** Environment assignments each install script ran with. */
@@ -118,6 +120,7 @@ function recordTar(calls: TarCalls) {
       calls.events?.push(...args.slice(4).map((archive) => `extract ${path.basename(archive)}`));
     }
     if (args[0] === "mkdir") {
+      calls.mkdirFlags?.push(...args.slice(1, args.indexOf("--")));
       calls.directories?.push(...args.slice(args.indexOf("--") + 1));
       calls.events?.push("mkdir");
     }
@@ -230,7 +233,7 @@ describe("Cache", () => {
     }
 
     it.each([false, true])(
-      "loadAndRestore with install scripts %s registers the alternatives after extracting and before ldconfig",
+      "loadAndRestore with install scripts %s creates link directories, then registers the alternatives, after extracting and before ldconfig",
       async (executeInstallScripts) => {
         await writeCacheWithAlternatives([ALTERNATIVE]);
         const calls: TarCalls = { created: [], extracted: [], events: [], registered: [] };
@@ -259,14 +262,15 @@ describe("Cache", () => {
           ],
         },
       ]);
-      const calls: TarCalls = { created: [], extracted: [], directories: [] };
+      const calls: TarCalls = { created: [], extracted: [], mkdirFlags: [], directories: [] };
 
       await createCache(calls).loadAndRestore(KEY, false, packageManager(calls));
 
-      expect(calls.directories).toEqual(["/usr/share/sounds/sf3", "/usr/share/man/man1"]);
+      expect(calls.mkdirFlags).toEqual(["-p"]);
+      expect([...(calls.directories ?? [])].sort()).toEqual(["/usr/share/man/man1", "/usr/share/sounds/sf3"]);
     });
 
-    it("loadAndRestore manifest without alternatives registers none", async () => {
+    it("loadAndRestore manifest without alternatives creates no directories and registers none", async () => {
       await writeCache();
       const calls: TarCalls = { created: [], extracted: [], events: [], registered: [] };
 
