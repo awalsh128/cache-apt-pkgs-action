@@ -220,7 +220,7 @@ export class Cache {
    * @param key Cache key to look up.
    * @param executeInstallScripts Whether to run each package's maintainer scripts after extracting it.
    * @param packageManager Registers the packages' alternatives.
-   * @param unsafePerformanceSkips Steps to leave out even when they are needed.
+   * @param skipSteps Steps to leave out even when they are needed.
    * @returns The manifest of the restored cache, or `undefined` on a miss or an incomplete cache.
    * @throws Error when a restore command fails.
    */
@@ -228,7 +228,7 @@ export class Cache {
     key: CacheKey,
     executeInstallScripts: boolean,
     packageManager: PackageManager,
-    unsafePerformanceSkips: readonly SkippableStep[] = [],
+    skipSteps: readonly SkippableStep[] = [],
   ): Promise<Manifest | undefined> {
     const cacheHit = await ghcache.restoreCache([this.path], key.hash);
 
@@ -290,7 +290,7 @@ export class Cache {
       await this.extractArchives(archivePaths.map((item) => item.archivePath));
     }
 
-    await this.finishRestore(manifest, archivePaths.length > 0, packageManager, unsafePerformanceSkips);
+    await this.finishRestore(manifest, archivePaths.length > 0, packageManager, skipSteps);
 
     // Return every installed package so outputs can report dependencies too.
     return manifest;
@@ -318,16 +318,16 @@ export class Cache {
    * @param manifest Manifest of the restored cache.
    * @param extracted Whether any archive was extracted.
    * @param packageManager Registers the alternatives.
-   * @param unsafePerformanceSkips Steps to leave out even when they are needed.
+   * @param skipSteps Steps to leave out even when they are needed.
    */
   private async finishRestore(
     manifest: Manifest,
     extracted: boolean,
     packageManager: PackageManager,
-    unsafePerformanceSkips: readonly SkippableStep[],
+    skipSteps: readonly SkippableStep[],
   ): Promise<void> {
     const alternatives = manifest.entries.flatMap((entry) => entry.alternatives);
-    const skipAlternatives = unsafePerformanceSkips.includes("alternatives");
+    const skipAlternatives = skipSteps.includes("alternatives");
     if (alternatives.length > 0) {
       await this.registerAlternatives(alternatives, packageManager, skipAlternatives);
     }
@@ -337,7 +337,7 @@ export class Cache {
         ...manifest.entries.flatMap((entry) => entry.filepaths),
         ...(skipAlternatives ? [] : alternativeLinks(alternatives)),
       ];
-      await this.updateLinkerCache(restoredPaths, unsafePerformanceSkips.includes("ldconfig"));
+      await this.updateLinkerCache(restoredPaths, skipSteps.includes("ldconfig"));
     }
   }
 
@@ -358,7 +358,7 @@ export class Cache {
   ): Promise<void> {
     if (skip) {
       this.logger.info(
-        `Skipped alternatives because of unsafe_performance_skips, so ${alternatives.length} restored without their links ` +
+        `Skipped alternatives because of unsafe_skip, so ${alternatives.length} restored without their links ` +
           `(e.g. ${alternatives[0]?.link}). Commands or libraries may be missing.`,
         { notice: true },
       );
@@ -387,7 +387,7 @@ export class Cache {
     }
     if (skip) {
       this.logger.info(
-        `Skipped ldconfig because of unsafe_performance_skips, but the shared library cache needs a rebuild: ${reason}. ` +
+        `Skipped ldconfig because of unsafe_skip, but the shared library cache needs a rebuild: ${reason}. ` +
           "Programs may fail to load a restored library.",
         { notice: true },
       );

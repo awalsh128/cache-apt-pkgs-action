@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { parseUnsafePerformanceSkips, SKIPPABLE_STEPS } from "../src/steps.js";
+import { parseSkipSteps, SKIPPABLE_STEPS } from "../src/steps.js";
 
-describe("parseUnsafePerformanceSkips", () => {
+describe("parseSkipSteps", () => {
   it.each([
     ["empty", "", []],
     ["only separators", " ,\n", []],
@@ -12,13 +12,13 @@ describe("parseUnsafePerformanceSkips", () => {
     ["all", "all", SKIPPABLE_STEPS],
     ["all and a name", "all,ldconfig", SKIPPABLE_STEPS],
   ])("%s returns the steps to skip", (_case, value, expected) => {
-    const steps = parseUnsafePerformanceSkips(value);
+    const steps = parseSkipSteps(value);
 
     expect(steps).toEqual(expected);
   });
 
   it("unknown names throws an error with them and every valid name", () => {
-    expect(() => parseUnsafePerformanceSkips("ldconfig typo all other")).toThrow(
+    expect(() => parseSkipSteps("ldconfig typo all other")).toThrow(
       "unknown names: typo, other. Valid names are: all, alternatives, ldconfig.",
     );
   });

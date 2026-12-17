@@ -73,21 +73,21 @@ runners need a runner version that supports it. GitHub-hosted runners already do
 
 ### Inputs
 
-| Name                       | Description                                                                                                                                                                    | Required | Default |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------- |
-| `packages`                 | Space delimited list of packages to install. Pin a version with APT syntax (e.g. `xdot=1.2-2`).                                                                                | Yes      |         |
-| `version`                  | Cache version label. Each label has its own cache, so change it to start a fresh one. It can't contain spaces.                                                                 | No       | `""`    |
-| `execute_install_scripts`  | Run each package's `preinst` and `postinst` script after a restore. See [Non-file dependencies](docs/caveats.md#non-file-dependencies).                                        | No       | `false` |
-| `empty_packages_behavior`  | What to do when `packages` is empty: `error` fails the action, `warn` logs a warning and skips, `ignore` skips quietly.                                                        | No       | `error` |
-| `unsafe_performance_skips` | Performance, may break packages: steps to skip to save time, as `all`, or a comma, space or newline delimited list. See [Unsafe performance skips](#unsafe-performance-skips). | No       | `""`    |
-| `debug`                    | Show package queries and their output in the job log, and upload the logs and manifests as an artifact. Costs a little time.                                                   | No       | `false` |
+| Name                      | Description                                                                                                                                                               | Required | Default |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------- |
+| `packages`                | Space delimited list of packages to install. Pin a version with APT syntax (e.g. `xdot=1.2-2`).                                                                           | Yes      |         |
+| `version`                 | Cache version label. Each label has its own cache, so change it to start a fresh one. It can't contain spaces.                                                            | No       | `""`    |
+| `execute_install_scripts` | Run each package's `preinst` and `postinst` script after a restore. See [Non-file dependencies](docs/caveats.md#non-file-dependencies).                                   | No       | `false` |
+| `empty_packages_behavior` | What to do when `packages` is empty: `error` fails the action, `warn` logs a warning and skips, `ignore` skips quietly.                                                   | No       | `error` |
+| `unsafe_skip`             | Skip steps to improve performance; may break packages. The listed steps are skipped: a comma, space or newline delimited list, or `all`. See [Unsafe skip](#unsafe-skip). | No       | `""`    |
+| `debug`                   | Show package queries and their output in the job log, and upload the logs and manifests as an artifact. Costs a little time.                                              | No       | `false` |
 
-### Unsafe performance skips
+### Unsafe skip
 
-`unsafe_performance_skips` trades safety for speed. After extracting the files, a restore runs the steps
-below, each only when the packages need it. Skipping one that was needed can leave libraries unloadable or
-commands missing, and the failure can show up in a later step. Leave the input empty unless a step costs you
-time and your workflow works without it.
+`unsafe_skip` lists steps to skip, which trades safety for speed. It is off when empty (the default): after
+extracting the files, a restore runs each step below only when the packages need it. Skipping one that was
+needed can leave libraries unloadable or commands missing, and the failure can show up in a later step. Use it
+only when a step costs you time and your workflow works without it.
 
 | Step           | What it does                                                                              | Runs when                                                                                                                                                                                                 | Risk of skipping it                                                          |
 | -------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
@@ -99,7 +99,7 @@ time and your workflow works without it.
   with:
     packages: graphviz
     version: 1.0
-    unsafe_performance_skips: ldconfig
+    unsafe_skip: ldconfig # skips ldconfig
 ```
 
 `all` skips every step in the table and only extracts the files. It also covers steps added in later versions.
