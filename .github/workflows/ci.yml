@@ -792,6 +792,7 @@ jobs:
   ci-passed:
     if: ${{ always() }}
     runs-on: ubuntu-24.04
+    name: "CI passed (all jobs must pass)"
     needs:
       [
         setup-and-cache,
