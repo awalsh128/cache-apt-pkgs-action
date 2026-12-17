@@ -6,7 +6,7 @@ import { runAction, type ActionInputs } from "./action.js";
 import { DefaultCommandRunner } from "ts-apt";
 import { Cache, CACHE_DEFAULT_DIRNAME } from "./cache.js";
 import { Instruments } from "./instrumentation.js";
-import { parseSkipSteps } from "./steps.js";
+import { parseUnsafePerformanceSkips } from "./steps.js";
 
 /**
  * Marks the bundled ts-apt apt-fast script executable when it's present.
@@ -54,7 +54,7 @@ function getInputs(): ActionInputs {
     version: core.getInput("version"),
     executeInstallScripts: core.getBooleanInput("execute_install_scripts"),
     emptyPackagesBehavior: parseEmptyPackagesBehavior(emptyPackagesBehaviorRaw),
-    skipSteps: parseSkipSteps(core.getInput("skip_steps")),
+    unsafePerformanceSkips: parseUnsafePerformanceSkips(core.getInput("unsafe_performance_skips")),
     debug: core.getBooleanInput("debug"),
   };
 }

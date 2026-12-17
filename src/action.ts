@@ -46,8 +46,8 @@ export interface ActionInputs {
   readonly version: string;
   readonly executeInstallScripts: boolean;
   readonly emptyPackagesBehavior: EmptyPackageBehavior;
-  /** Steps to leave out even when they are needed. */
-  readonly skipSteps: readonly SkippableStep[];
+  /** Steps to leave out to save time, even when they are needed and packages break without them. */
+  readonly unsafePerformanceSkips: readonly SkippableStep[];
   readonly debug: boolean;
 }
 
@@ -148,7 +148,12 @@ export class ActionRunner {
     // apt-fast only speeds up installs, so a restore doesn't probe for it.
     const restoreManager = await createPackageManager(false, this.logger, this.logger);
     const manifest = await this.timed("Cache restore", () =>
-      this.cache.loadAndRestore(cacheKey, inputs.executeInstallScripts, restoreManager, inputs.skipSteps),
+      this.cache.loadAndRestore(
+        cacheKey,
+        inputs.executeInstallScripts,
+        restoreManager,
+        inputs.unsafePerformanceSkips,
+      ),
     );
 
     if (manifest !== undefined) {

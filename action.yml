@@ -30,8 +30,8 @@ inputs:
         ignore: Proceed silently without warnings or errors
     required: false
     default: "error"
-  skip_steps:
-    description: "Steps to skip to save time: all, or a comma, space or newline delimited list of alternatives and ldconfig. By default each step runs only when the packages need it. See https://github.com/awalsh128/cache-apt-pkgs-action/tree/main-2/README.md#skipping-steps for the risks."
+  unsafe_performance_skips:
+    description: "Performance, may break packages: steps to skip to save time. Skipped steps can leave libraries unloadable or commands missing. Use all, or a comma, space or newline delimited list of alternatives and ldconfig. By default each step runs only when the packages need it. See https://github.com/awalsh128/cache-apt-pkgs-action/tree/main-2/README.md#unsafe-performance-skips for each step."
     required: false
     default: ""
   debug:

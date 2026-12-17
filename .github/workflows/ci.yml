@@ -623,10 +623,10 @@ jobs:
         shell: bash
 
   # Reuses the #260 cache, whose package needs an alternative, so there is a step to skip.
-  skip_steps_all:
+  unsafe_performance_skips_all:
     runs-on: ubuntu-24.04
     needs: [regression_260_install]
-    name: "Skip all steps on restore."
+    name: "Skip all steps on restore (unsafe_performance_skips)."
     steps:
       - *checkout_actions
       - uses: ./.github/actions/integration-setup
@@ -636,7 +636,7 @@ jobs:
         with:
           packages: libblas3
           version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_260
-          skip_steps: all
+          unsafe_performance_skips: all
           debug: ${{ env.DEBUG }}
       - *verify_cache_hit
       - name: Verify that only the files were restored
@@ -644,7 +644,7 @@ jobs:
           set -euo pipefail
           test -f /usr/lib/x86_64-linux-gnu/blas/libblas.so.3
           if [ -L /etc/alternatives/libblas.so.3-x86_64-linux-gnu ]; then
-            echo "::error::The alternative was registered although skip_steps is all."
+            echo "::error::The alternative was registered although unsafe_performance_skips is all."
             exit 1
           fi
         shell: bash
@@ -861,7 +861,7 @@ jobs:
         regression_260_restore,
         regression_167_install,
         regression_167_restore,
-        skip_steps_all,
+        unsafe_performance_skips_all,
         ldconfig_install,
         ldconfig_restore,
         regression_336_install,
