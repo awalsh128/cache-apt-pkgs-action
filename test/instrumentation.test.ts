@@ -9,6 +9,7 @@ vi.mock("@actions/core", () => ({
   debug: vi.fn(),
   isDebug: vi.fn(),
   info: vi.fn(),
+  notice: vi.fn(),
   warning: vi.fn(),
   error: vi.fn(),
 }));
@@ -108,6 +109,13 @@ describe("instrumentation", () => {
       await withInstruments((instruments) => instruments.appLogger.log(level, "to the workflow log"));
 
       expect(workflowLogFn).toHaveBeenCalledWith("to the workflow log");
+    });
+
+    it("appLogger info message marked as a notice is written as an annotation only", async () => {
+      await withInstruments((instruments) => instruments.appLogger.info("worth noticing", { notice: true }));
+
+      expect(core.notice).toHaveBeenCalledWith("worth noticing");
+      expect(core.info).not.toHaveBeenCalled();
     });
 
     it("appLogger debug message with runner step debug is written to the workflow log as debug", async () => {

@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import winston from "winston";
 
 import { Cache, CacheKey, CACHE_DEFAULT_DIRNAME, MANIFEST_FILENAME } from "../src/cache.js";
+import { findLinkerCacheRebuildReason } from "../src/linker-cache.js";
 import { Manifest, ManifestEntry } from "../src/manifest.js";
 import { ActionPackageNames, findInstallScript } from "../src/packages.js";
 import { MANIFEST_INPUTS, MANIFEST_OUTPUTS } from "./manifest-fixtures.js";
@@ -35,6 +36,8 @@ vi.mock("../src/packages.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/packages.js")>();
   return { ...actual, findInstallScript: vi.fn() };
 });
+// The decision reads the machine's /etc/ld.so.conf, so stub it. linker-cache.test.ts covers it.
+vi.mock("../src/linker-cache.js", () => ({ findLinkerCacheRebuildReason: vi.fn() }));
 vi.mock("@actions/cache", () => ({
   restoreCache: vi.fn(),
   saveCache: vi.fn(),
@@ -52,6 +55,7 @@ const INSTALL_ORDER = [
 ];
 // Packages without files (e.g. metapackages) get no archive.
 const METAPACKAGE = createPackageName("meta", "1.0");
+const REBUILD_REASON = "a restored library needs it";
 const KEY = new CacheKey("v1", "1", "x86_64", ActionPackageNames.fromInput(REQUESTED_PACKAGE.serialize()));
 
 const archivePath = (packageName: PackageName) => path.join(CACHE_DIR, packageName.serialize() + ".tar");
@@ -147,8 +151,10 @@ function packageManager(calls?: TarCalls): PackageManager {
   } as never;
 }
 
-function createCache(calls: TarCalls = { created: [], extracted: [] }): Cache {
-  const logger = winston.createLogger({ silent: true });
+function createCache(
+  calls: TarCalls = { created: [], extracted: [] },
+  logger = winston.createLogger({ silent: true }),
+): Cache {
   return new Cache({ run: recordTar(calls) } as never, logger, CACHE_DEFAULT_DIRNAME);
 }
 
@@ -158,6 +164,7 @@ describe("Cache", () => {
     vi.mocked(ghcache.saveCache).mockResolvedValue(CACHE_ID);
     vi.mocked(ghcache.isFeatureAvailable).mockReturnValue(true);
     vi.mocked(findInstallScript).mockResolvedValue(undefined);
+    vi.mocked(findLinkerCacheRebuildReason).mockResolvedValue(REBUILD_REASON);
   });
 
   afterEach(() => {
@@ -210,6 +217,32 @@ describe("Cache", () => {
     },
   );
 
+  it("loadAndRestore linker cache rebuild needed logs the reason and duration as a notice", async () => {
+    await writeCache();
+    const logger = winston.createLogger({ silent: true });
+    const infoSpy = vi.spyOn(logger, "info");
+
+    await createCache(undefined, logger).loadAndRestore(KEY, false, packageManager());
+
+    expect(infoSpy).toHaveBeenCalledWith(
+      expect.stringMatching(new RegExp(`added \\d+\\.\\ds .*${REBUILD_REASON}`)),
+      { notice: true },
+    );
+  });
+
+  it("loadAndRestore linker cache rebuild not needed skips ldconfig and logs it without a notice", async () => {
+    vi.mocked(findLinkerCacheRebuildReason).mockResolvedValue(undefined);
+    await writeCache();
+    const logger = winston.createLogger({ silent: true });
+    const infoSpy = vi.spyOn(logger, "info");
+    const calls: TarCalls = { created: [], extracted: [], events: [] };
+
+    await createCache(calls, logger).loadAndRestore(KEY, false, packageManager(calls));
+
+    expect(calls.events).not.toContain("ldconfig");
+    expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining("Skipped ldconfig"));
+  });
+
   describe("alternatives", () => {
     const ALTERNATIVE: Alternative = {
       name: "libblas.so.3-x86_64-linux-gnu",
@@ -249,6 +282,19 @@ describe("Cache", () => {
         ]);
       },
     );
+
+    it("loadAndRestore decides on the linker cache from absolute file paths and alternative links", async () => {
+      const slave = { name: "slave.conf", link: "/etc/ld.so.conf.d/slave.conf", path: "/usr/lib/slave.conf" };
+      await writeCacheWithAlternatives([{ ...ALTERNATIVE, slaves: [slave] }]);
+
+      await createCache().loadAndRestore(KEY, false, packageManager());
+
+      expect(findLinkerCacheRebuildReason).toHaveBeenCalledWith([
+        ...filesOf(REQUESTED_PACKAGE).map((file) => `/${file}`),
+        ALTERNATIVE.link,
+        slave.link,
+      ]);
+    });
 
     // Regression: #336
     it("loadAndRestore alternatives with slaves creates each link directory once", async () => {

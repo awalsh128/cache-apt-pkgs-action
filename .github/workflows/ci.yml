@@ -618,8 +618,8 @@ jobs:
           readlink -e /etc/alternatives/libblas.so.3-x86_64-linux-gnu
           readlink -e /usr/lib/x86_64-linux-gnu/libblas.so.3
           update-alternatives --query libblas.so.3-x86_64-linux-gnu
-          # The linker cache lists the soname only if ldconfig ran after the link existed.
-          ldconfig -p | grep -F "libblas.so.3 ("
+          # The loader has to find the library by soname, whether or not the restore ran ldconfig.
+          python3 -c 'import ctypes; ctypes.CDLL("libblas.so.3")'
         shell: bash
 
   regression_336_install:

@@ -5,6 +5,7 @@ import { promises as fs } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { ActionPackageNames, findInstallScript } from "./packages.js";
+import { findLinkerCacheRebuildReason } from "./linker-cache.js";
 import { Manifest, ManifestEntry } from "./manifest.js";
 import { Alternative, CommandRunner, PackageManager, PackageName } from "ts-apt";
 
@@ -70,6 +71,11 @@ function maintscriptEnv(packageName: PackageName, scriptType: InstallScriptType)
     // Empty means no version of the package was previously installed.
     "DPKG_RUNNING_VERSION=",
   ];
+}
+
+/** Returns the absolute path of every link the alternatives create, slaves included. */
+function alternativeLinks(alternatives: readonly Alternative[]): string[] {
+  return alternatives.flatMap((alternative) => [alternative, ...alternative.slaves]).map(({ link }) => link);
 }
 
 /**
@@ -288,15 +294,14 @@ export class Cache {
    * @param alternatives Alternatives about to be registered.
    */
   private async createLinkDirectories(alternatives: readonly Alternative[]): Promise<void> {
-    const links = alternatives.flatMap((alternative) => [alternative, ...alternative.slaves]);
-    const directories = new Set(links.map(({ link }) => path.posix.dirname(link)));
+    const directories = new Set(alternativeLinks(alternatives).map((link) => path.posix.dirname(link)));
     await this.commandRunner.run("sudo", ["mkdir", "-p", "--", ...directories], { logLevel: "debug" });
   }
 
   /**
    * Runs what dpkg's triggers and `postinst` scripts would have done, which an extract alone doesn't.
    *
-   * Alternatives go first so the linker cache that `ldconfig` rebuilds sees their links (see issue #260).
+   * Alternatives go first so a rebuild of the linker cache sees their links (see issue #260).
    *
    * @param manifest Manifest of the restored cache.
    * @param extracted Whether any archive was extracted.
@@ -317,12 +322,38 @@ export class Cache {
       await packageManager.installAlternatives(alternatives);
     }
 
-    // Restore never fires dpkg triggers, so rebuild the linker cache for libraries in directories
-    // registered through /etc/ld.so.conf.d.
     if (extracted) {
-      this.logger.info("Updating the shared library cache...");
-      await this.commandRunner.run("sudo", ["ldconfig"]);
+      await this.updateLinkerCache(manifest);
     }
+  }
+
+  /**
+   * Runs `ldconfig`, which restore has to do because it never fires dpkg triggers, if a restored file needs it.
+   *
+   * It takes seconds on a GitHub-hosted runner, more than the rest of a typical restore.
+   *
+   * @param manifest Manifest of the restored cache.
+   */
+  private async updateLinkerCache(manifest: Manifest): Promise<void> {
+    const restoredPaths = manifest.entries.flatMap((entry) => [
+      ...entry.filepaths.map((filepath) => path.posix.join("/", filepath)),
+      ...alternativeLinks(entry.alternatives),
+    ]);
+    const reason = await findLinkerCacheRebuildReason(restoredPaths);
+    if (!reason) {
+      this.logger.info(
+        "Skipped ldconfig to save time: no restored library needs the shared library cache rebuilt.",
+      );
+      return;
+    }
+
+    const start = performance.now();
+    await this.commandRunner.run("sudo", ["ldconfig"]);
+    const seconds = ((performance.now() - start) / 1000).toFixed(1);
+    this.logger.info(
+      `Rebuilding the shared library cache (ldconfig) added ${seconds}s to this restore, because ${reason}.`,
+      { notice: true },
+    );
   }
 
   /**
