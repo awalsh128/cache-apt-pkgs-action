@@ -7,26 +7,45 @@ import { findLinkerCacheRebuildReason } from "../src/linker-cache.js";
 
 const LISTED_DIR = "/opt/listed/lib";
 const SYSTEM_DIR = "/usr/lib/x86_64-linux-gnu";
+/** Name of {@link SYSTEM_DIR} through the merged-/usr link, which is how `ldconfig -p` prints it. */
+const SYSTEM_DIR_ALIAS = "/lib/x86_64-linux-gnu";
+const CONFIG_FILE = "/etc/ld.so.conf.d/test.conf";
 
 describe("findLinkerCacheRebuildReason", () => {
-  let configRoot: string;
-  let configPath: string;
+  let root: string;
 
   beforeEach(() => {
-    configRoot = fs.mkdtempSync(path.join(os.tmpdir(), "linker-cache-test-"));
-    configPath = path.join(configRoot, "ld.so.conf");
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "linker-cache-test-"));
+    fs.mkdirSync(path.join(root, SYSTEM_DIR), { recursive: true });
+    fs.symlinkSync("usr/lib", path.join(root, "lib"));
     // Same layout as Debian: the main file only includes the directory's files.
-    fs.mkdirSync(path.join(configRoot, "ld.so.conf.d"));
-    fs.writeFileSync(configPath, `include ${configRoot}/ld.so.conf.d/*.conf\n`);
-    writeIncludedConfig(`# Multiarch support\n${SYSTEM_DIR}\n${LISTED_DIR}/ # trailing comment\n`);
+    writeFile("/etc/ld.so.conf", "include /etc/ld.so.conf.d/*.conf\n");
+    writeFile(CONFIG_FILE, `# Multiarch support\n${SYSTEM_DIR}\n${LISTED_DIR}/ # trailing comment\n`);
   });
 
   afterEach(() => {
-    fs.rmSync(configRoot, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true });
   });
 
-  function writeIncludedConfig(content: string): void {
-    fs.writeFileSync(path.join(configRoot, "ld.so.conf.d", "test.conf"), content);
+  function writeFile(filePath: string, content = ""): void {
+    fs.mkdirSync(path.join(root, path.dirname(filePath)), { recursive: true });
+    fs.writeFileSync(path.join(root, filePath), content);
+  }
+
+  function writeLink(linkPath: string, target: string): void {
+    fs.symlinkSync(target, path.join(root, linkPath));
+  }
+
+  /** Runs the check against a linker cache with the given `[library name, path]` entries. */
+  function findReason(
+    restoredPaths: string[],
+    cached: [name: string, path: string][] = [],
+    arch: NodeJS.Architecture = "x64",
+  ) {
+    const lines = cached.map(([name, libraryPath]) => `\t${name} (libc6,x86-64) => ${libraryPath}`);
+    const stdout = [`${lines.length} libs found in cache \`/etc/ld.so.cache'`, ...lines, ""].join("\n");
+    const commandRunner = { run: async () => ({ cmdLine: "", stdout, stderr: "", exitCode: 0 }) };
+    return findLinkerCacheRebuildReason(restoredPaths, commandRunner, root, arch);
   }
 
   it.each([
@@ -37,7 +56,7 @@ describe("findLinkerCacheRebuildReason", () => {
     ["a library in an unlisted directory", ["/usr/lib/app/plugin.so"]],
     ["a library below a listed directory", [`${LISTED_DIR}/plugins/plugin.so`]],
   ])("%s returns undefined", async (_case, restoredPaths) => {
-    const reason = await findLinkerCacheRebuildReason(restoredPaths, configPath, "x64");
+    const reason = await findReason(restoredPaths);
 
     expect(reason).toBeUndefined();
   });
@@ -48,7 +67,8 @@ describe("findLinkerCacheRebuildReason", () => {
     ["unversioned library in a listed directory", `${LISTED_DIR}/libfoo.so`],
     ["versioned library in a listed directory", `${LISTED_DIR}/libfoo.so.1.2.3`],
   ])("%s returns a reason naming it", async (_case, restoredPath) => {
-    const reason = await findLinkerCacheRebuildReason(["/usr/bin/app", restoredPath], configPath, "x64");
+    // Manifest paths have no leading slash.
+    const reason = await findReason(["usr/bin/app", restoredPath.slice(1)]);
 
     expect(reason).toContain(restoredPath);
     expect(reason).not.toContain("more");
@@ -57,7 +77,7 @@ describe("findLinkerCacheRebuildReason", () => {
   it("several libraries in a listed directory returns the first and the count of the others", async () => {
     const libraries = ["liba.so", "libb.so", "libc.so"].map((name) => `${LISTED_DIR}/${name}`);
 
-    const reason = await findLinkerCacheRebuildReason(libraries, configPath, "x64");
+    const reason = await findReason(libraries);
 
     expect(reason).toContain(`${libraries[0]} and 2 more`);
   });
@@ -69,28 +89,117 @@ describe("findLinkerCacheRebuildReason", () => {
     "library in the arm64 multiarch directory on %s follows the runner's system directories",
     async (arch, expected) => {
       const arm64Dir = "/usr/lib/aarch64-linux-gnu";
-      writeIncludedConfig(arm64Dir);
+      writeFile(CONFIG_FILE, arm64Dir);
 
-      const reason = await findLinkerCacheRebuildReason([`${arm64Dir}/libfoo.so.1`], configPath, arch);
+      const reason = await findReason([`${arm64Dir}/libfoo.so.1`], [], arch);
 
       expect(reason).toEqual(expected);
     },
   );
 
   it("relative include that includes its parent returns the reason without looping", async () => {
-    fs.writeFileSync(configPath, "include ld.so.conf.d/*.conf\n");
-    writeIncludedConfig(`include ../ld.so.conf\n${LISTED_DIR}\n`);
+    writeFile("/etc/ld.so.conf", "include ld.so.conf.d/*.conf\n");
+    writeFile(CONFIG_FILE, `include ../ld.so.conf\n${LISTED_DIR}\n`);
 
-    const reason = await findLinkerCacheRebuildReason([`${LISTED_DIR}/libfoo.so`], configPath, "x64");
+    const reason = await findReason([`${LISTED_DIR}/libfoo.so`]);
 
     expect(reason).toContain("libfoo.so");
   });
 
+  describe("short-name link", () => {
+    const LIBRARY = `${SYSTEM_DIR}/libfoo.so.1.2.3`;
+
+    beforeEach(() => writeFile(LIBRARY));
+
+    it("library without a restored link returns a reason naming it", async () => {
+      const reason = await findReason([LIBRARY]);
+
+      expect(reason).toContain(LIBRARY);
+    });
+
+    it.each([
+      ["direct link", "libfoo.so.1.2.3"],
+      ["link through the merged-/usr name", `../../../lib/x86_64-linux-gnu/libfoo.so.1.2.3`],
+    ])("library with a restored %s returns undefined", async (_case, target) => {
+      const link = `${SYSTEM_DIR}/libfoo.so.1`;
+      writeLink(link, target);
+
+      const reason = await findReason([LIBRARY, link]);
+
+      expect(reason).toBeUndefined();
+    });
+
+    it("library with only the unversioned development link returns a reason naming it", async () => {
+      const link = `${SYSTEM_DIR}/libfoo.so`;
+      writeLink(link, "libfoo.so.1.2.3");
+
+      const reason = await findReason([LIBRARY, link]);
+
+      expect(reason).toContain(LIBRARY);
+    });
+
+    it("library with only a major version returns undefined", async () => {
+      const library = `${SYSTEM_DIR}/libbar.so.1`;
+      writeFile(library);
+
+      const reason = await findReason([library]);
+
+      expect(reason).toBeUndefined();
+    });
+  });
+
+  describe("library name already in the linker cache", () => {
+    const NAME = "libfoo.so.1";
+    const LIBRARY = `${SYSTEM_DIR}/${NAME}`;
+
+    it("listed at another path only returns a reason naming the restored library", async () => {
+      const reason = await findReason([LIBRARY], [[NAME, `/usr/local/lib/${NAME}`]]);
+
+      expect(reason).toContain(LIBRARY);
+    });
+
+    it.each([
+      ["at the same path", [[NAME, LIBRARY]]],
+      ["at the same path through the merged-/usr link", [[NAME, `${SYSTEM_DIR_ALIAS}/${NAME}`]]],
+      [
+        "at the same path and for another architecture",
+        [
+          [NAME, `/lib32/${NAME}`],
+          [NAME, LIBRARY],
+        ],
+      ],
+      ["under another name", [["libother.so.1", "/usr/local/lib/libother.so.1"]]],
+    ] as [string, [string, string][]][])("listed %s returns undefined", async (_case, cached) => {
+      const reason = await findReason([LIBRARY], cached);
+
+      expect(reason).toBeUndefined();
+    });
+
+    it("listed for a library no rebuild would index returns undefined", async () => {
+      const reason = await findReason([`/opt/app/${NAME}`], [[NAME, LIBRARY]]);
+
+      expect(reason).toBeUndefined();
+    });
+  });
+
   it("unreadable config returns that as the reason", async () => {
-    fs.rmSync(configPath);
+    fs.rmSync(path.join(root, "etc/ld.so.conf"));
 
-    const reason = await findLinkerCacheRebuildReason([`${LISTED_DIR}/libfoo.so`], configPath, "x64");
+    const reason = await findReason([`${SYSTEM_DIR}/libfoo.so.1`]);
 
-    expect(reason).toContain("could not be read");
+    expect(reason).toContain("could not be checked");
+  });
+
+  it("linker cache query fails returns that as the reason", async () => {
+    const commandRunner = { run: () => Promise.reject(new Error("ldconfig not found")) };
+
+    const reason = await findLinkerCacheRebuildReason(
+      [`${SYSTEM_DIR}/libfoo.so.1`],
+      commandRunner,
+      root,
+      "x64",
+    );
+
+    expect(reason).toContain("could not be checked (ldconfig not found)");
   });
 });

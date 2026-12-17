@@ -63,6 +63,7 @@ describe("ActionRunner", () => {
       version: "v1",
       executeInstallScripts: false,
       emptyPackagesBehavior: "error",
+      skipSteps: [],
       debug: false,
     });
 
@@ -86,6 +87,7 @@ describe("ActionRunner", () => {
       version: "v1",
       executeInstallScripts: false,
       emptyPackagesBehavior: "error",
+      skipSteps: [],
       debug: false,
     });
 
@@ -112,6 +114,7 @@ describe("ActionRunner", () => {
       version: "v1",
       executeInstallScripts: false,
       emptyPackagesBehavior: "error",
+      skipSteps: [],
       debug: false,
     });
 
@@ -280,6 +283,7 @@ describe("ActionRunner", () => {
       version: "v1",
       executeInstallScripts: false,
       emptyPackagesBehavior: "error",
+      skipSteps: [],
       debug: false,
     });
 
@@ -303,6 +307,7 @@ describe("ActionRunner", () => {
       version: "v1",
       executeInstallScripts: false,
       emptyPackagesBehavior: "error",
+      skipSteps: [],
       debug: false,
     });
 
@@ -325,6 +330,7 @@ describe("ActionRunner", () => {
       version: "v1",
       executeInstallScripts: false,
       emptyPackagesBehavior: "error",
+      skipSteps: [],
       debug: false,
     } as const;
     const EMPTY_LISTS = [
@@ -399,6 +405,7 @@ describe("ActionRunner", () => {
       version: "v1",
       executeInstallScripts: false,
       emptyPackagesBehavior: "error",
+      skipSteps: [],
       debug: false,
     });
 

@@ -54,7 +54,7 @@ export async function buildFileList(
  * @throws Error from the filesystem other than a missing directory (e.g. permission denied), so an
  *   unreadable path isn't treated as unowned.
  */
-function createPathCanonicalizer(root: string): (filePath: string) => string {
+export function createPathCanonicalizer(root: string): (filePath: string) => string {
   const resolvedDirs = new Map<string, string>();
 
   const resolveDir = (dir: string): string => {

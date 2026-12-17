@@ -15,6 +15,7 @@ import { Cache, CacheKey, CACHE_DEFAULT_DIRNAME, MANIFEST_FILENAME } from "../sr
 import { findLinkerCacheRebuildReason } from "../src/linker-cache.js";
 import { Manifest, ManifestEntry } from "../src/manifest.js";
 import { ActionPackageNames, findInstallScript } from "../src/packages.js";
+import { SKIPPABLE_STEPS } from "../src/steps.js";
 import { MANIFEST_INPUTS, MANIFEST_OUTPUTS } from "./manifest-fixtures.js";
 
 // Cache resolves its directory from os.homedir(), so point it at a temp dir.
@@ -243,6 +244,29 @@ describe("Cache", () => {
     expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining("Skipped ldconfig"));
   });
 
+  it("loadAndRestore ldconfig skipped but needed does not run it and logs the reason as a notice", async () => {
+    await writeCache();
+    const logger = winston.createLogger({ silent: true });
+    const infoSpy = vi.spyOn(logger, "info");
+    const calls: TarCalls = { created: [], extracted: [], events: [] };
+
+    await createCache(calls, logger).loadAndRestore(KEY, false, packageManager(calls), ["ldconfig"]);
+
+    expect(calls.events).not.toContain("ldconfig");
+    expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining(REBUILD_REASON), { notice: true });
+  });
+
+  it("loadAndRestore skipped steps not needed logs no notice", async () => {
+    vi.mocked(findLinkerCacheRebuildReason).mockResolvedValue(undefined);
+    await writeCache();
+    const logger = winston.createLogger({ silent: true });
+    const infoSpy = vi.spyOn(logger, "info");
+
+    await createCache(undefined, logger).loadAndRestore(KEY, false, packageManager(), SKIPPABLE_STEPS);
+
+    expect(infoSpy).not.toHaveBeenCalledWith(expect.anything(), { notice: true });
+  });
+
   describe("alternatives", () => {
     const ALTERNATIVE: Alternative = {
       name: "libblas.so.3-x86_64-linux-gnu",
@@ -283,17 +307,40 @@ describe("Cache", () => {
       },
     );
 
-    it("loadAndRestore decides on the linker cache from absolute file paths and alternative links", async () => {
+    it("loadAndRestore decides on the linker cache from the restored files and alternative links", async () => {
       const slave = { name: "slave.conf", link: "/etc/ld.so.conf.d/slave.conf", path: "/usr/lib/slave.conf" };
       await writeCacheWithAlternatives([{ ...ALTERNATIVE, slaves: [slave] }]);
 
       await createCache().loadAndRestore(KEY, false, packageManager());
 
-      expect(findLinkerCacheRebuildReason).toHaveBeenCalledWith([
-        ...filesOf(REQUESTED_PACKAGE).map((file) => `/${file}`),
-        ALTERNATIVE.link,
-        slave.link,
-      ]);
+      expect(findLinkerCacheRebuildReason).toHaveBeenCalledWith(
+        [...filesOf(REQUESTED_PACKAGE), ALTERNATIVE.link, slave.link],
+        expect.anything(),
+      );
+    });
+
+    it("loadAndRestore alternatives skipped registers none and logs a notice naming the first link", async () => {
+      await writeCacheWithAlternatives([ALTERNATIVE]);
+      const logger = winston.createLogger({ silent: true });
+      const infoSpy = vi.spyOn(logger, "info");
+      const calls: TarCalls = { created: [], extracted: [], events: [], registered: [] };
+
+      await createCache(calls, logger).loadAndRestore(KEY, false, packageManager(calls), ["alternatives"]);
+
+      expect(calls.registered).toEqual([]);
+      expect(calls.events).not.toContain("mkdir");
+      expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining(ALTERNATIVE.link), { notice: true });
+    });
+
+    it("loadAndRestore alternatives skipped decides on the linker cache without their links", async () => {
+      await writeCacheWithAlternatives([ALTERNATIVE]);
+
+      await createCache().loadAndRestore(KEY, false, packageManager(), ["alternatives"]);
+
+      expect(findLinkerCacheRebuildReason).toHaveBeenCalledWith(
+        filesOf(REQUESTED_PACKAGE),
+        expect.anything(),
+      );
     });
 
     // Regression: #336

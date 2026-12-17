@@ -1,13 +1,22 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
+import type { CommandRunner } from "ts-apt";
+import { createPathCanonicalizer } from "./packages.js";
 
 /** Config file that lists the directories `ldconfig` indexes, besides the system ones. */
 const LINKER_CONFIG_PATH = "/etc/ld.so.conf";
 /** Directory whose `*.conf` files Debian's `ld.so.conf` includes. */
 const LINKER_CONFIG_DIR = "/etc/ld.so.conf.d";
 
+/** Absolute, because `/sbin` isn't on every user's PATH. */
+const LDCONFIG_PATH = "/sbin/ldconfig";
+
 /** Matches shared library filenames, such as `libfoo.so` and `libfoo.so.1.2`. */
 const SHARED_LIBRARY_PATTERN = /\.so(\.\d.*)?$/;
+/** Matches library filenames with a version, such as `libfoo.so.1`. */
+const VERSIONED_LIBRARY_PATTERN = /\.so\.\d/;
+/** Matches library filenames with more than a major version, which programs ask for by a shorter name. */
+const FULL_VERSION_LIBRARY_PATTERN = /\.so\.\d+\.\d/;
 
 /**
  * Debian multiarch directory name for each Node.js architecture a runner can have.
@@ -22,20 +31,25 @@ const MULTIARCH_NAMES: Partial<Record<NodeJS.Architecture, string>> = {
 };
 
 /** Directories the loader searches for a library that the linker cache doesn't list. */
-function systemLibraryDirs(arch: NodeJS.Architecture): Set<string> {
+function systemLibraryDirs(arch: NodeJS.Architecture): string[] {
   const multiarch = MULTIARCH_NAMES[arch];
-  return new Set(["/lib", "/usr/lib", ...(multiarch ? [`/lib/${multiarch}`, `/usr/lib/${multiarch}`] : [])]);
+  return ["/lib", "/usr/lib", ...(multiarch ? [`/lib/${multiarch}`, `/usr/lib/${multiarch}`] : [])];
 }
 
 /**
  * Collects the directories a linker config file lists, following its `include` lines.
  *
- * @param configPath Absolute path of the config file.
+ * @param configPath Absolute path of the config file, under `root`.
+ * @param root Root filesystem path the config's own absolute paths are relative to.
  * @param visited Config files already read, so that files including each other don't loop.
  * @returns Absolute paths of the listed directories.
  * @throws Error when a config file can't be read.
  */
-async function readConfiguredDirs(configPath: string, visited = new Set<string>()): Promise<string[]> {
+async function readConfiguredDirs(
+  configPath: string,
+  root: string,
+  visited = new Set<string>(),
+): Promise<string[]> {
   if (visited.has(configPath)) {
     return [];
   }
@@ -48,9 +62,11 @@ async function readConfiguredDirs(configPath: string, visited = new Set<string>(
     const [keyword, ...patterns] = line.split(/\s+/);
     if (keyword === "include") {
       // A relative pattern is relative to the file that has the include line.
-      const absolutePatterns = patterns.map((pattern) => path.resolve(path.dirname(configPath), pattern));
+      const absolutePatterns = patterns.map((pattern) =>
+        path.join(path.isAbsolute(pattern) ? root : path.dirname(configPath), pattern),
+      );
       for await (const includedPath of fs.glob(absolutePatterns)) {
-        directories.push(...(await readConfiguredDirs(includedPath, visited)));
+        directories.push(...(await readConfiguredDirs(includedPath, root, visited)));
       }
     } else if (line.startsWith("/")) {
       directories.push(path.resolve(line));
@@ -59,59 +75,156 @@ async function readConfiguredDirs(configPath: string, visited = new Set<string>(
   return directories;
 }
 
-/** Describes the files that need a rebuild by the first one and how many more there are. */
-function describeFiles(files: readonly string[]): string {
-  const others = files.length - 1;
-  return others > 0 ? `${files[0]} and ${others} more` : `${files[0]}`;
+/**
+ * Finds restored libraries that may lack the short-name link (e.g. `libfoo.so.1`) programs ask for.
+ *
+ * Debian policy requires a package to ship the link, but `ldconfig` creates a missing one, so a third-party
+ * package can get away without it. The exact link name is inside the library. Any restored versioned link to
+ * the library counts as the link, and a library that only has a major version counts as its own link.
+ *
+ * @param libraries Canonical root-relative paths of the restored libraries.
+ * @param root Root filesystem path the libraries are relative to.
+ * @returns The libraries without a link, as given.
+ */
+async function findUnlinkedLibraries(libraries: readonly string[], root: string): Promise<string[]> {
+  const realRoot = await fs.realpath(root);
+  const unlinkedCandidates: string[] = [];
+  const linkedLibraries = new Set<string>();
+  for (const library of libraries.filter((file) => VERSIONED_LIBRARY_PATTERN.test(file))) {
+    const target = await fs.realpath(path.join(root, library)).catch(() => undefined);
+    // A dangling link has no library for a program to load, with or without a rebuild.
+    if (target === undefined) {
+      continue;
+    }
+    const relativeTarget = path.relative(realRoot, target);
+    if (relativeTarget !== library) {
+      linkedLibraries.add(relativeTarget);
+    } else if (FULL_VERSION_LIBRARY_PATTERN.test(library)) {
+      unlinkedCandidates.push(library);
+    }
+  }
+  return unlinkedCandidates.filter((library) => !linkedLibraries.has(library));
 }
 
 /**
- * Decides whether restored files need the linker cache (`/etc/ld.so.cache`) rebuilt with `ldconfig`.
+ * Reads which paths the current linker cache lists for each library name. It doesn't scan the disk.
  *
- * The loader finds a library in a system directory without the cache. It finds one in a directory listed in
- * the linker config only through the cache. Call this after extracting, so the config includes restored files.
+ * @param commandRunner Runs `ldconfig -p`.
+ * @returns Absolute paths by library filename. A name can have several, e.g. one for each architecture.
+ * @throws Error when `ldconfig -p` fails.
+ */
+async function readLinkerCache(commandRunner: CommandRunner): Promise<Map<string, string[]>> {
+  const { stdout } = await commandRunner.run(LDCONFIG_PATH, ["-p"], { logLevel: "debug" });
+  const pathsByName = new Map<string, string[]>();
+  for (const line of stdout.split("\n")) {
+    // For example: `	libz.so.1 (libc6,x86-64) => /lib/x86_64-linux-gnu/libz.so.1`
+    const [entry = "", libraryPath] = line.trim().split(" => ");
+    if (libraryPath === undefined) {
+      continue;
+    }
+    const [name = ""] = entry.split(" (");
+    pathsByName.set(name, [...(pathsByName.get(name) ?? []), libraryPath]);
+  }
+  return pathsByName;
+}
+
+/** Describes files, given as root-relative paths, by the first one and how many more there are. */
+function describeFiles(files: readonly string[]): string {
+  const others = files.length - 1;
+  return others > 0 ? `/${files[0]} and ${others} more` : `/${files[0]}`;
+}
+
+/**
+ * Looks for a restored file that needs the linker cache rebuilt, from the cheapest check to the dearest.
  *
- * Two cases that a rebuild would fix are not detected:
- * - The cache already maps a restored library's soname to another path, which then wins.
- * - The package doesn't ship the soname link of a library (e.g. `libfoo.so.1`) and relied on `ldconfig` to
- *   create it. Debian policy requires packages to ship it.
- *
- * @param restoredPaths Absolute paths of the restored files and links.
- * @param configPath Linker config file to read.
+ * @param restoredPaths Paths of the restored files and links, absolute or root-relative.
+ * @param commandRunner Runs `ldconfig -p`.
+ * @param root Root filesystem path.
  * @param arch Architecture of the runner.
  * @returns Why a rebuild is needed, or `undefined` when it isn't.
+ * @throws Error when the linker config, linker cache or a directory can't be read.
  */
-export async function findLinkerCacheRebuildReason(
+async function checkRestoredFiles(
   restoredPaths: readonly string[],
-  configPath: string = LINKER_CONFIG_PATH,
-  arch: NodeJS.Architecture = process.arch,
+  commandRunner: CommandRunner,
+  root: string,
+  arch: NodeJS.Architecture,
 ): Promise<string | undefined> {
-  const configFiles = restoredPaths.filter(
-    (file) => file === LINKER_CONFIG_PATH || path.dirname(file) === LINKER_CONFIG_DIR,
+  // The same library can be named through /lib and /usr/lib, so compare paths without directory symlinks.
+  const canonicalize = createPathCanonicalizer(root);
+  const canonicalizeDir = (dir: string) => path.dirname(canonicalize(path.join(dir, "file")));
+  const restoredFiles = restoredPaths.map(canonicalize);
+
+  const configDir = canonicalizeDir(LINKER_CONFIG_DIR);
+  const configFiles = restoredFiles.filter(
+    (file) => file === canonicalize(LINKER_CONFIG_PATH) || path.dirname(file) === configDir,
   );
   if (configFiles.length > 0) {
     return `the restore added linker config ${describeFiles(configFiles)}`;
   }
 
-  const systemDirs = systemLibraryDirs(arch);
-  const libraries = restoredPaths.filter(
-    (file) => SHARED_LIBRARY_PATTERN.test(file) && !systemDirs.has(path.dirname(file)),
-  );
+  const libraries = restoredFiles.filter((file) => SHARED_LIBRARY_PATTERN.test(file));
   if (libraries.length === 0) {
     return undefined;
   }
 
-  let configuredDirs: Set<string>;
-  try {
-    configuredDirs = new Set(await readConfiguredDirs(configPath));
-  } catch (error) {
-    // Without the config there is no telling whether a library needs the cache, so rebuild to be safe.
-    const message = error instanceof Error ? error.message : String(error);
-    return `the linker config could not be read (${message})`;
+  const systemDirs = new Set(systemLibraryDirs(arch).map(canonicalizeDir));
+  const configuredDirs = new Set(
+    (await readConfiguredDirs(path.join(root, LINKER_CONFIG_PATH), root)).map(canonicalizeDir),
+  );
+  const cacheOnlyLibraries = libraries.filter((file) => {
+    const dir = path.dirname(file);
+    return configuredDirs.has(dir) && !systemDirs.has(dir);
+  });
+  if (cacheOnlyLibraries.length > 0) {
+    return `the loader only finds ${describeFiles(cacheOnlyLibraries)} through it`;
   }
-  const indexedLibraries = libraries.filter((file) => configuredDirs.has(path.dirname(file)));
-  if (indexedLibraries.length === 0) {
+
+  // A rebuild indexes no other directories, so it changes nothing for a library outside them.
+  const systemLibraries = libraries.filter((file) => systemDirs.has(path.dirname(file)));
+  if (systemLibraries.length === 0) {
     return undefined;
   }
-  return `the loader only finds ${describeFiles(indexedLibraries)} through it`;
+  const unlinkedLibraries = await findUnlinkedLibraries(systemLibraries, root);
+  if (unlinkedLibraries.length > 0) {
+    return `no restored link with a shorter name points to ${describeFiles(unlinkedLibraries)}`;
+  }
+
+  // The loader trusts the cache before it searches the system directories.
+  const cachedPaths = await readLinkerCache(commandRunner);
+  const shadowedLibraries = systemLibraries.filter((file) => {
+    const sameName = cachedPaths.get(path.basename(file));
+    return sameName !== undefined && !sameName.some((cachedPath) => canonicalize(cachedPath) === file);
+  });
+  if (shadowedLibraries.length > 0) {
+    return `it lists another path for ${describeFiles(shadowedLibraries)}`;
+  }
+  return undefined;
+}
+
+/**
+ * Decides whether restored files need the linker cache (`/etc/ld.so.cache`) rebuilt with `ldconfig`.
+ *
+ * The loader finds a library in a system directory without the cache, so most restores don't need it. Call
+ * this after extracting, so the linker config includes restored files.
+ *
+ * @param restoredPaths Paths of the restored files and links, absolute or root-relative.
+ * @param commandRunner Runs `ldconfig -p`, which prints the current cache.
+ * @param root Root filesystem path.
+ * @param arch Architecture of the runner.
+ * @returns Why a rebuild is needed, or `undefined` when it isn't. A failed check is a reason too.
+ */
+export async function findLinkerCacheRebuildReason(
+  restoredPaths: readonly string[],
+  commandRunner: CommandRunner,
+  root: string = "/",
+  arch: NodeJS.Architecture = process.arch,
+): Promise<string | undefined> {
+  try {
+    return await checkRestoredFiles(restoredPaths, commandRunner, root, arch);
+  } catch (error) {
+    // There is no telling whether a library needs the cache, so rebuild to be safe.
+    const message = error instanceof Error ? error.message : String(error);
+    return `the restored libraries could not be checked (${message})`;
+  }
 }

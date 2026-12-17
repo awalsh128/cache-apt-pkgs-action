@@ -7,6 +7,7 @@ import * as path from "node:path";
 import { ActionPackageNames, findInstallScript } from "./packages.js";
 import { findLinkerCacheRebuildReason } from "./linker-cache.js";
 import { Manifest, ManifestEntry } from "./manifest.js";
+import type { SkippableStep } from "./steps.js";
 import { Alternative, CommandRunner, PackageManager, PackageName } from "ts-apt";
 
 export const CACHE_DEFAULT_DIRNAME = "cache-apt-pkgs";
@@ -213,10 +214,21 @@ export class Cache {
     this.logger.info(`Ran ${scriptType} script for ${packageName.name}`);
   }
 
+  /**
+   * Restores the cached packages, if there is a cache for the key.
+   *
+   * @param key Cache key to look up.
+   * @param executeInstallScripts Whether to run each package's maintainer scripts after extracting it.
+   * @param packageManager Registers the packages' alternatives.
+   * @param skipSteps Steps to leave out even when they are needed.
+   * @returns The manifest of the restored cache, or `undefined` on a miss or an incomplete cache.
+   * @throws Error when a restore command fails.
+   */
   async loadAndRestore(
     key: CacheKey,
     executeInstallScripts: boolean,
     packageManager: PackageManager,
+    skipSteps: readonly SkippableStep[] = [],
   ): Promise<Manifest | undefined> {
     const cacheHit = await ghcache.restoreCache([this.path], key.hash);
 
@@ -278,7 +290,7 @@ export class Cache {
       await this.extractArchives(archivePaths.map((item) => item.archivePath));
     }
 
-    await this.finishRestore(manifest, archivePaths.length > 0, packageManager);
+    await this.finishRestore(manifest, archivePaths.length > 0, packageManager, skipSteps);
 
     // Return every installed package so outputs can report dependencies too.
     return manifest;
@@ -306,25 +318,55 @@ export class Cache {
    * @param manifest Manifest of the restored cache.
    * @param extracted Whether any archive was extracted.
    * @param packageManager Registers the alternatives.
+   * @param skipSteps Steps to leave out even when they are needed.
    */
   private async finishRestore(
     manifest: Manifest,
     extracted: boolean,
     packageManager: PackageManager,
+    skipSteps: readonly SkippableStep[],
   ): Promise<void> {
-    // Restore never runs postinst unless asked to, so register the alternatives each package created
-    // (e.g. /etc/alternatives/libblas.so.3-x86_64-linux-gnu). Registering again is safe when a postinst
-    // already did it.
     const alternatives = manifest.entries.flatMap((entry) => entry.alternatives);
+    const skipAlternatives = skipSteps.includes("alternatives");
     if (alternatives.length > 0) {
-      this.logger.info(`Registering ${alternatives.length} alternatives...`);
-      await this.createLinkDirectories(alternatives);
-      await packageManager.installAlternatives(alternatives);
+      await this.registerAlternatives(alternatives, packageManager, skipAlternatives);
     }
 
     if (extracted) {
-      await this.updateLinkerCache(manifest);
+      const restoredPaths = [
+        ...manifest.entries.flatMap((entry) => entry.filepaths),
+        ...(skipAlternatives ? [] : alternativeLinks(alternatives)),
+      ];
+      await this.updateLinkerCache(restoredPaths, skipSteps.includes("ldconfig"));
     }
+  }
+
+  /**
+   * Registers the alternatives each package created (e.g. /etc/alternatives/libblas.so.3-x86_64-linux-gnu),
+   * because restore never runs `postinst` unless asked to.
+   *
+   * Registering again is safe when a `postinst` already did it.
+   *
+   * @param alternatives Alternatives to register; not empty.
+   * @param packageManager Registers the alternatives.
+   * @param skip Only report what is left out.
+   */
+  private async registerAlternatives(
+    alternatives: readonly Alternative[],
+    packageManager: PackageManager,
+    skip: boolean,
+  ): Promise<void> {
+    if (skip) {
+      this.logger.info(
+        `Skipped alternatives because of skip_steps, so ${alternatives.length} restored without their links ` +
+          `(e.g. ${alternatives[0]?.link}).`,
+        { notice: true },
+      );
+      return;
+    }
+    this.logger.info(`Registering ${alternatives.length} alternatives...`);
+    await this.createLinkDirectories(alternatives);
+    await packageManager.installAlternatives(alternatives);
   }
 
   /**
@@ -332,17 +374,22 @@ export class Cache {
    *
    * It takes seconds on a GitHub-hosted runner, more than the rest of a typical restore.
    *
-   * @param manifest Manifest of the restored cache.
+   * @param restoredPaths Paths of the restored files and links.
+   * @param skip Only report when it was needed.
    */
-  private async updateLinkerCache(manifest: Manifest): Promise<void> {
-    const restoredPaths = manifest.entries.flatMap((entry) => [
-      ...entry.filepaths.map((filepath) => path.posix.join("/", filepath)),
-      ...alternativeLinks(entry.alternatives),
-    ]);
-    const reason = await findLinkerCacheRebuildReason(restoredPaths);
+  private async updateLinkerCache(restoredPaths: readonly string[], skip: boolean): Promise<void> {
+    const reason = await findLinkerCacheRebuildReason(restoredPaths, this.commandRunner);
     if (!reason) {
       this.logger.info(
         "Skipped ldconfig to save time: no restored library needs the shared library cache rebuilt.",
+      );
+      return;
+    }
+    if (skip) {
+      this.logger.info(
+        `Skipped ldconfig because of skip_steps, but the shared library cache needs a rebuild: ${reason}. ` +
+          "A program that can't load a library may need this step.",
+        { notice: true },
       );
       return;
     }

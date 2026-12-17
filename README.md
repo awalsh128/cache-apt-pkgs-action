@@ -79,7 +79,29 @@ runners need a runner version that supports it. GitHub-hosted runners already do
 | `version`                 | Cache version label. Each label has its own cache, so change it to start a fresh one. It can't contain spaces.                          | No       | `""`    |
 | `execute_install_scripts` | Run each package's `preinst` and `postinst` script after a restore. See [Non-file dependencies](docs/caveats.md#non-file-dependencies). | No       | `false` |
 | `empty_packages_behavior` | What to do when `packages` is empty: `error` fails the action, `warn` logs a warning and skips, `ignore` skips quietly.                 | No       | `error` |
+| `skip_steps`              | Steps to skip to save time: `all`, or a comma, space or newline delimited list. See [Skipping steps](#skipping-steps).                  | No       | `""`    |
 | `debug`                   | Show package queries and their output in the job log, and upload the logs and manifests as an artifact. Costs a little time.            | No       | `false` |
+
+### Skipping steps
+
+After extracting the files, a restore runs the steps below, each only when the packages need it. Leave
+`skip_steps` empty unless one costs you time and your workflow works without it.
+
+| Step           | What it does                                                                              | Runs when                                                                                                                                                                                                 | Risk of skipping it                                                          |
+| -------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `alternatives` | Registers the packages' `update-alternatives` links, and creates directories for them.    | A package registered one when it was installed.                                                                                                                                                           | A command or library that is only a link is missing (e.g. `/usr/bin/pdftk`). |
+| `ldconfig`     | Rebuilds the shared library cache. It can take several seconds on a GitHub-hosted runner. | A restored library is in a directory that only `/etc/ld.so.conf.d` lists, shares its name with a library elsewhere, or may lack its short-name link. Also for a restored linker config or a failed check. | A program can't load a library, or loads another version of it.              |
+
+```yaml
+- uses: awalsh128/cache-apt-pkgs-action@v2
+  with:
+    packages: graphviz
+    version: 1.0
+    skip_steps: ldconfig
+```
+
+`all` skips every step in the table and only extracts the files. It also covers steps added in later versions.
+An unknown name fails the action. When a skipped step was needed, a notice on the run says which one and why.
 
 ### Outputs
 

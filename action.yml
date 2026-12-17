@@ -30,6 +30,10 @@ inputs:
         ignore: Proceed silently without warnings or errors
     required: false
     default: "error"
+  skip_steps:
+    description: "Steps to skip to save time: all, or a comma, space or newline delimited list of alternatives and ldconfig. By default each step runs only when the packages need it. See https://github.com/awalsh128/cache-apt-pkgs-action/tree/main-2/README.md#skipping-steps for the risks."
+    required: false
+    default: ""
   debug:
     description: "Enable debugging when there are issues with action. Shows package queries and their output in the job log, and uploads the action logs and manifests as a workflow artifact, which is otherwise done only when the action fails. Minor performance penalty."
     required: false
