@@ -89,10 +89,10 @@ extracting the files, a restore runs each step below only when the packages need
 needed can leave libraries unloadable or commands missing, and the failure can show up in a later step. Use it
 only when a step costs you time and your workflow works without it.
 
-| Step           | What it does                                                                              | Runs when                                                                                                                                                                                                 | Risk of skipping it                                                          |
-| -------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `alternatives` | Registers the packages' `update-alternatives` links, and creates directories for them.    | A package registered one when it was installed.                                                                                                                                                           | A command or library that is only a link is missing (e.g. `/usr/bin/pdftk`). |
-| `ldconfig`     | Rebuilds the shared library cache. It can take several seconds on a GitHub-hosted runner. | A restored library is in a directory that only `/etc/ld.so.conf.d` lists, shares its name with a library elsewhere, or may lack its short-name link. Also for a restored linker config or a failed check. | A program can't load a library, or loads another version of it.              |
+| Step           | What it does                                                                           | Runs when                                                                                                                                                                                                 | Typical time saved               | Risk of skipping it                                                          |
+| -------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------- |
+| `alternatives` | Registers the packages' `update-alternatives` links, and creates directories for them. | A package registered one when it was installed.                                                                                                                                                           | About 0.06 s, at most 0.3 s      | A command or library that is only a link is missing (e.g. `/usr/bin/pdftk`). |
+| `ldconfig`     | Rebuilds the shared library cache.                                                     | A restored library is in a directory that only `/etc/ld.so.conf.d` lists, shares its name with a library elsewhere, or may lack its short-name link. Also for a restored linker config or a failed check. | About 4 to 7 s, sometimes near 0 | A program can't load a library, or loads another version of it.              |
 
 ```yaml
 - uses: awalsh128/cache-apt-pkgs-action@v2
@@ -102,8 +102,14 @@ only when a step costs you time and your workflow works without it.
     unsafe_skip: ldconfig # skips ldconfig
 ```
 
-`all` skips every step in the table and only extracts the files. It also covers steps added in later versions.
-An unknown name fails the action. When a skipped step was needed, a notice on the run says which one and why.
+The times are from this repository's CI on GitHub-hosted `ubuntu-24.04` runners, and they vary by runner.
+`ldconfig` had a median of 4.4 s and a maximum of 7.3 s over 28 restores that ran it, and took almost no time
+in some of them. `alternatives` had a median of 0.06 s and a maximum of 0.3 s over 30 restores that each
+registered one or two. A step saves time only when it would have run, and most restores don't need `ldconfig`.
+
+`all` skips every step in the table, so it saves the sum of them, and only extracts the files. It also covers
+steps added in later versions. An unknown name fails the action. When a skipped step was needed, a notice on
+the run says which one and why.
 
 ### Outputs
 
