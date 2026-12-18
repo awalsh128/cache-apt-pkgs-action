@@ -189,6 +189,9 @@ jobs:
           sparse-checkout: .github/actions
           persist-credentials: false
       - uses: ./.github/actions/integration-setup
+      - name: Record the packages the runner image has
+        run: .github/actions/verify-package-versions/verify.sh --snapshot >"$RUNNER_TEMP/installed-before.txt"
+        shell: bash
       - name: Execute
         id: execute
         uses: ./
@@ -203,11 +206,13 @@ jobs:
           echo "cache-hit = ${{ steps.execute.outputs.cache-hit }}"
           exit 1
         shell: bash
-      # Versions are read from dpkg, not pinned here: Ubuntu updates them often.
+      # Versions are read from dpkg, not pinned here: Ubuntu updates them often. The names are the packages
+      # the image lacks; a dependency it has is listed only while apt must upgrade it, so those are allowed.
       - name: Verify the version list
         uses: ./.github/actions/verify-package-versions
         with:
           actual: ${{ steps.execute.outputs.all-package-version-list }}
+          installed-before: ${{ runner.temp }}/installed-before.txt
           expected-names: >-
             fonts-liberation2 gir1.2-atk-1.0 gir1.2-freedesktop gir1.2-gdkpixbuf-2.0 gir1.2-gtk-3.0
             gir1.2-harfbuzz-0.0 gir1.2-pango-1.0 graphviz libann0 libblas3 libcdt5 libcgraph6 libgts-0.7-5t64

@@ -119,7 +119,9 @@ at archive.ubuntu.com instead of the Azure mirror.
 Check a version list output with
 [verify-package-versions](.github/actions/verify-package-versions/action.yml). It takes the package names
 expected and reads each version from dpkg, because Ubuntu updates versions often; don't pin a version in the
-workflow.
+workflow. For `all-package-version-list`, also pass `installed-before` (see the "List all package versions"
+job): a dependency the runner image already has is listed only when apt upgrades it, so the check allows
+those.
 
 ## Operational Concerns
 

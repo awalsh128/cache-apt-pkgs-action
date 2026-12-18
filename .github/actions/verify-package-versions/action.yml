@@ -8,6 +8,10 @@ inputs:
   expected-names:
     description: "The package names expected, space separated, in the order the output lists them."
     required: true
+  installed-before:
+    description: "Path of a `verify.sh --snapshot` file saved before the action ran. Packages in it that apt upgraded may be listed too."
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -17,4 +21,5 @@ runs:
       env:
         ACTUAL_LIST: ${{ inputs.actual }}
         EXPECTED_NAMES: ${{ inputs.expected-names }}
+        INSTALLED_BEFORE: ${{ inputs.installed-before }}
       run: '"$GITHUB_ACTION_PATH/verify.sh"'
