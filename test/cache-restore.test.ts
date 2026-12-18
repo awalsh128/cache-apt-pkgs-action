@@ -12,10 +12,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import winston from "winston";
 
 import { Cache, CacheKey, CACHE_DEFAULT_DIRNAME, MANIFEST_FILENAME } from "../src/cache.js";
-import { findLinkerCacheRebuildReason } from "../src/linker-cache.js";
+import type { LinkerCache } from "../src/linker-cache.js";
 import { Manifest, ManifestEntry } from "../src/manifest.js";
 import { ActionPackageNames, findInstallScript } from "../src/packages.js";
-import { SKIPPABLE_STEPS } from "../src/steps.js";
+import { SKIPPABLE_STEPS } from "../src/inputs.js";
 import { MANIFEST_INPUTS, MANIFEST_OUTPUTS } from "./manifest-fixtures.js";
 
 // Cache resolves its directory from os.homedir(), so point it at a temp dir.
@@ -37,8 +37,6 @@ vi.mock("../src/packages.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/packages.js")>();
   return { ...actual, findInstallScript: vi.fn() };
 });
-// The decision reads the machine's /etc/ld.so.conf, so stub it. linker-cache.test.ts covers it.
-vi.mock("../src/linker-cache.js", () => ({ findLinkerCacheRebuildReason: vi.fn() }));
 vi.mock("@actions/cache", () => ({
   restoreCache: vi.fn(),
   saveCache: vi.fn(),
@@ -56,7 +54,8 @@ const INSTALL_ORDER = [
 ];
 // Packages without files (e.g. metapackages) get no archive.
 const METAPACKAGE = createPackageName("meta", "1.0");
-const REBUILD_REASON = "a restored library needs it";
+/** Event {@link fakeLinkerCache} records for each update. */
+const LINKER_CACHE_EVENT = "linker cache";
 const KEY = new CacheKey("v1", "1", "x86_64", ActionPackageNames.fromInput(REQUESTED_PACKAGE.serialize()));
 
 const archivePath = (packageName: PackageName) => path.join(CACHE_DIR, packageName.serialize() + ".tar");
@@ -129,9 +128,6 @@ function recordTar(calls: TarCalls) {
       calls.directories?.push(...args.slice(args.indexOf("--") + 1));
       calls.events?.push("mkdir");
     }
-    if (args[0] === "ldconfig") {
-      calls.events?.push("ldconfig");
-    }
     // Install scripts run as `env <VAR=value>... sh -x <script> <action>`.
     if (args[0] === "env") {
       const sh = args.indexOf("sh");
@@ -152,11 +148,21 @@ function packageManager(calls?: TarCalls): PackageManager {
   } as never;
 }
 
+/** Linker cache whose updates are recorded in `calls`, since the real one reads the machine's linker config. */
+function fakeLinkerCache(calls?: TarCalls) {
+  return {
+    updateAfterRestore: vi.fn<LinkerCache["updateAfterRestore"]>(async () => {
+      calls?.events?.push(LINKER_CACHE_EVENT);
+    }),
+  };
+}
+
 function createCache(
   calls: TarCalls = { created: [], extracted: [] },
   logger = winston.createLogger({ silent: true }),
+  linkerCache = fakeLinkerCache(calls),
 ): Cache {
-  return new Cache({ run: recordTar(calls) } as never, logger, CACHE_DEFAULT_DIRNAME);
+  return new Cache({ run: recordTar(calls) } as never, logger, CACHE_DEFAULT_DIRNAME, linkerCache);
 }
 
 describe("Cache", () => {
@@ -165,7 +171,6 @@ describe("Cache", () => {
     vi.mocked(ghcache.saveCache).mockResolvedValue(CACHE_ID);
     vi.mocked(ghcache.isFeatureAvailable).mockReturnValue(true);
     vi.mocked(findInstallScript).mockResolvedValue(undefined);
-    vi.mocked(findLinkerCacheRebuildReason).mockResolvedValue(REBUILD_REASON);
   });
 
   afterEach(() => {
@@ -206,58 +211,40 @@ describe("Cache", () => {
   });
 
   it.each([false, true])(
-    "loadAndRestore with install scripts %s runs ldconfig once after the last archive",
+    "loadAndRestore with install scripts %s updates the linker cache once after the last archive",
     async (executeInstallScripts) => {
       await writeCache();
       const calls: TarCalls = { created: [], extracted: [], events: [] };
 
       await createCache(calls).loadAndRestore(KEY, executeInstallScripts, packageManager(calls));
 
-      expect(calls.events?.filter((event) => event === "ldconfig")).toHaveLength(1);
-      expect(calls.events?.at(-1)).toBe("ldconfig");
+      expect(calls.events?.filter((event) => event === LINKER_CACHE_EVENT)).toHaveLength(1);
+      expect(calls.events?.at(-1)).toBe(LINKER_CACHE_EVENT);
     },
   );
 
-  it("loadAndRestore linker cache rebuild needed logs the reason and duration as a notice", async () => {
-    await writeCache();
-    const logger = winston.createLogger({ silent: true });
-    const infoSpy = vi.spyOn(logger, "info");
+  it.each([
+    ["no steps skipped", [], false],
+    ["ldconfig skipped", ["ldconfig"], true],
+    ["every step skipped", SKIPPABLE_STEPS, true],
+  ] as const)(
+    "loadAndRestore %s passes the restored files and that choice to the linker cache",
+    async (_case, skipSteps, skip) => {
+      await writeCache();
+      const linkerCache = fakeLinkerCache();
 
-    await createCache(undefined, logger).loadAndRestore(KEY, false, packageManager());
+      await createCache(undefined, undefined, linkerCache).loadAndRestore(
+        KEY,
+        false,
+        packageManager(),
+        skipSteps,
+      );
 
-    expect(infoSpy).toHaveBeenCalledWith(
-      expect.stringMatching(new RegExp(`added \\d+\\.\\ds .*${REBUILD_REASON}`)),
-      { notice: true },
-    );
-  });
-
-  it("loadAndRestore linker cache rebuild not needed skips ldconfig and logs it without a notice", async () => {
-    vi.mocked(findLinkerCacheRebuildReason).mockResolvedValue(undefined);
-    await writeCache();
-    const logger = winston.createLogger({ silent: true });
-    const infoSpy = vi.spyOn(logger, "info");
-    const calls: TarCalls = { created: [], extracted: [], events: [] };
-
-    await createCache(calls, logger).loadAndRestore(KEY, false, packageManager(calls));
-
-    expect(calls.events).not.toContain("ldconfig");
-    expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining("Skipped ldconfig"));
-  });
-
-  it("loadAndRestore ldconfig skipped but needed does not run it and logs the reason as a notice", async () => {
-    await writeCache();
-    const logger = winston.createLogger({ silent: true });
-    const infoSpy = vi.spyOn(logger, "info");
-    const calls: TarCalls = { created: [], extracted: [], events: [] };
-
-    await createCache(calls, logger).loadAndRestore(KEY, false, packageManager(calls), ["ldconfig"]);
-
-    expect(calls.events).not.toContain("ldconfig");
-    expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining(REBUILD_REASON), { notice: true });
-  });
+      expect(linkerCache.updateAfterRestore).toHaveBeenCalledWith(INSTALL_ORDER.flatMap(filesOf), skip);
+    },
+  );
 
   it("loadAndRestore skipped steps not needed logs no notice", async () => {
-    vi.mocked(findLinkerCacheRebuildReason).mockResolvedValue(undefined);
     await writeCache();
     const logger = winston.createLogger({ silent: true });
     const infoSpy = vi.spyOn(logger, "info");
@@ -290,7 +277,7 @@ describe("Cache", () => {
     }
 
     it.each([false, true])(
-      "loadAndRestore with install scripts %s creates link directories, then registers the alternatives, after extracting and before ldconfig",
+      "loadAndRestore with install scripts %s creates link directories, then registers the alternatives, after extracting and before the linker cache update",
       async (executeInstallScripts) => {
         await writeCacheWithAlternatives([ALTERNATIVE]);
         const calls: TarCalls = { created: [], extracted: [], events: [], registered: [] };
@@ -302,20 +289,21 @@ describe("Cache", () => {
           `extract ${path.basename(archivePath(REQUESTED_PACKAGE))}`,
           "mkdir",
           "alternatives",
-          "ldconfig",
+          LINKER_CACHE_EVENT,
         ]);
       },
     );
 
-    it("loadAndRestore decides on the linker cache from the restored files and alternative links", async () => {
+    it("loadAndRestore passes the restored files and alternative links to the linker cache", async () => {
       const slave = { name: "slave.conf", link: "/etc/ld.so.conf.d/slave.conf", path: "/usr/lib/slave.conf" };
       await writeCacheWithAlternatives([{ ...ALTERNATIVE, slaves: [slave] }]);
+      const linkerCache = fakeLinkerCache();
 
-      await createCache().loadAndRestore(KEY, false, packageManager());
+      await createCache(undefined, undefined, linkerCache).loadAndRestore(KEY, false, packageManager());
 
-      expect(findLinkerCacheRebuildReason).toHaveBeenCalledWith(
+      expect(linkerCache.updateAfterRestore).toHaveBeenCalledWith(
         [...filesOf(REQUESTED_PACKAGE), ALTERNATIVE.link, slave.link],
-        expect.anything(),
+        false,
       );
     });
 
@@ -332,15 +320,15 @@ describe("Cache", () => {
       expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining(ALTERNATIVE.link), { notice: true });
     });
 
-    it("loadAndRestore alternatives skipped decides on the linker cache without their links", async () => {
+    it("loadAndRestore alternatives skipped passes the restored files without their links to the linker cache", async () => {
       await writeCacheWithAlternatives([ALTERNATIVE]);
+      const linkerCache = fakeLinkerCache();
 
-      await createCache().loadAndRestore(KEY, false, packageManager(), ["alternatives"]);
+      await createCache(undefined, undefined, linkerCache).loadAndRestore(KEY, false, packageManager(), [
+        "alternatives",
+      ]);
 
-      expect(findLinkerCacheRebuildReason).toHaveBeenCalledWith(
-        filesOf(REQUESTED_PACKAGE),
-        expect.anything(),
-      );
+      expect(linkerCache.updateAfterRestore).toHaveBeenCalledWith(filesOf(REQUESTED_PACKAGE), false);
     });
 
     // Regression: #336
@@ -373,7 +361,7 @@ describe("Cache", () => {
       expect(calls.events).not.toContain("mkdir");
     });
 
-    it("loadAndRestore registration fails throws without running ldconfig", async () => {
+    it("loadAndRestore registration fails throws without updating the linker cache", async () => {
       await writeCacheWithAlternatives([ALTERNATIVE]);
       const calls: TarCalls = { created: [], extracted: [], events: [] };
       const failing = {
@@ -383,17 +371,17 @@ describe("Cache", () => {
       await expect(createCache(calls).loadAndRestore(KEY, false, failing)).rejects.toThrow(
         "alternative path missing",
       );
-      expect(calls.events).not.toContain("ldconfig");
+      expect(calls.events).not.toContain(LINKER_CACHE_EVENT);
     });
   });
 
-  it("loadAndRestore archive missing returns undefined without running ldconfig", async () => {
+  it("loadAndRestore archive missing returns undefined without updating the linker cache", async () => {
     await writeCache(INSTALL_ORDER.slice(1));
     const calls: TarCalls = { created: [], extracted: [], events: [] };
 
     await createCache(calls).loadAndRestore(KEY, false, packageManager(calls));
 
-    expect(calls.events).not.toContain("ldconfig");
+    expect(calls.events).not.toContain(LINKER_CACHE_EVENT);
   });
 
   it("loadAndRestore archive missing returns undefined without extracting", async () => {
@@ -419,7 +407,12 @@ describe("Cache", () => {
   // Regression: awalsh128/cache-apt-pkgs-action#334
   it("archiveAndSave packages with files runs the per-package commands at debug log level", async () => {
     const run = recordTar({ created: [], extracted: [] });
-    const cache = new Cache({ run } as never, winston.createLogger({ silent: true }), CACHE_DEFAULT_DIRNAME);
+    const cache = new Cache(
+      { run } as never,
+      winston.createLogger({ silent: true }),
+      CACHE_DEFAULT_DIRNAME,
+      fakeLinkerCache(),
+    );
 
     await cache.archiveAndSave(MANIFEST);
 
@@ -499,7 +492,7 @@ describe("Cache", () => {
   it("loadAndRestore cache hit without cache directory logs it as unreadable and returns undefined", async () => {
     const logger = winston.createLogger({ silent: true });
     const errorSpy = vi.spyOn(logger, "error");
-    const cache = new Cache({ run: vi.fn() } as never, logger, CACHE_DEFAULT_DIRNAME);
+    const cache = new Cache({ run: vi.fn() } as never, logger, CACHE_DEFAULT_DIRNAME, fakeLinkerCache());
 
     const manifest = await cache.loadAndRestore(KEY, false, packageManager());
 
@@ -523,7 +516,7 @@ describe("Cache", () => {
 
     expect(manifest?.entries).toHaveLength(1);
     expect(calls.extractCommands).toBeUndefined();
-    expect(calls.events).not.toContain("ldconfig");
+    expect(calls.events).not.toContain(LINKER_CACHE_EVENT);
   });
 
   // Regression: #323, dpkg-maintscript-helper aborted because DPKG_MAINTSCRIPT_PACKAGE was unset.

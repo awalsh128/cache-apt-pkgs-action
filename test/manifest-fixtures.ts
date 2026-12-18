@@ -1,4 +1,5 @@
-import type { ActionInputs, ActionOutputs } from "../src/action.js";
+import type { ActionOutputs } from "../src/action.js";
+import type { ActionInputs } from "../src/inputs.js";
 
 /** Inputs stored in a test manifest; restore never reads them, so the values don't matter. */
 export const MANIFEST_INPUTS: ActionInputs = {

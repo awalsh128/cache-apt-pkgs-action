@@ -1,9 +1,11 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { CommandRunner } from "ts-apt";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import winston from "winston";
 
-import { findLinkerCacheRebuildReason } from "../src/linker-cache.js";
+import { LinkerCache } from "../src/linker-cache.js";
 
 const LISTED_DIR = "/opt/listed/lib";
 const SYSTEM_DIR = "/usr/lib/x86_64-linux-gnu";
@@ -11,7 +13,7 @@ const SYSTEM_DIR = "/usr/lib/x86_64-linux-gnu";
 const SYSTEM_DIR_ALIAS = "/lib/x86_64-linux-gnu";
 const CONFIG_FILE = "/etc/ld.so.conf.d/test.conf";
 
-describe("findLinkerCacheRebuildReason", () => {
+describe("LinkerCache", () => {
   let root: string;
 
   beforeEach(() => {
@@ -44,8 +46,11 @@ describe("findLinkerCacheRebuildReason", () => {
   ) {
     const lines = cached.map(([name, libraryPath]) => `\t${name} (libc6,x86-64) => ${libraryPath}`);
     const stdout = [`${lines.length} libs found in cache \`/etc/ld.so.cache'`, ...lines, ""].join("\n");
-    const commandRunner = { run: async () => ({ cmdLine: "", stdout, stderr: "", exitCode: 0 }) };
-    return findLinkerCacheRebuildReason(restoredPaths, commandRunner, root, arch);
+    const commandRunner: CommandRunner = {
+      run: async () => ({ cmdLine: "", stdout, stderr: "", exitCode: 0 }),
+    };
+    const linkerCache = new LinkerCache(commandRunner, winston.createLogger({ silent: true }), root, arch);
+    return linkerCache.findRebuildReason(restoredPaths);
   }
 
   it.each([
@@ -191,15 +196,86 @@ describe("findLinkerCacheRebuildReason", () => {
   });
 
   it("linker cache query fails returns that as the reason", async () => {
-    const commandRunner = { run: () => Promise.reject(new Error("ldconfig not found")) };
+    const commandRunner: CommandRunner = { run: () => Promise.reject(new Error("ldconfig not found")) };
+    const linkerCache = new LinkerCache(commandRunner, winston.createLogger({ silent: true }), root, "x64");
 
-    const reason = await findLinkerCacheRebuildReason(
-      [`${SYSTEM_DIR}/libfoo.so.1`],
-      commandRunner,
-      root,
-      "x64",
-    );
+    const reason = await linkerCache.findRebuildReason([`${SYSTEM_DIR}/libfoo.so.1`]);
 
     expect(reason).toContain("could not be checked (ldconfig not found)");
+  });
+
+  describe("updateAfterRestore", () => {
+    /** A restored library the loader only finds through the linker cache, so it needs a rebuild. */
+    const CACHE_ONLY_LIBRARY = `${LISTED_DIR}/libfoo.so`;
+    /** A restored file that is no library, so it needs no rebuild. */
+    const PROGRAM = "/usr/bin/app";
+    const REBUILD_COMMAND = ["sudo", ["ldconfig"]];
+
+    /** Linker cache whose commands and log lines the test can read back. */
+    function createLinkerCache() {
+      const run = vi.fn<CommandRunner["run"]>(async () => ({
+        cmdLine: "",
+        stdout: "",
+        stderr: "",
+        exitCode: 0,
+      }));
+      const logger = winston.createLogger({ silent: true });
+      const infoSpy = vi.spyOn(logger, "info");
+      return { linkerCache: new LinkerCache({ run }, logger, root, "x64"), run, infoSpy };
+    }
+
+    it("rebuild needed runs ldconfig and logs the reason and duration as a notice", async () => {
+      const { linkerCache, run, infoSpy } = createLinkerCache();
+
+      await linkerCache.updateAfterRestore([CACHE_ONLY_LIBRARY], false);
+
+      expect(run).toHaveBeenCalledWith(...REBUILD_COMMAND);
+      expect(infoSpy).toHaveBeenCalledWith(
+        expect.stringMatching(
+          new RegExp(
+            `^Rebuilding the shared library cache \\(ldconfig\\) added \\d+\\.\\ds to this restore, ` +
+              `because the loader only finds ${CACHE_ONLY_LIBRARY} through it\\.$`,
+          ),
+        ),
+        { notice: true },
+      );
+    });
+
+    it.each([false, true])(
+      "rebuild not needed with skip %s does not run ldconfig and logs it without a notice",
+      async (skip) => {
+        const { linkerCache, run, infoSpy } = createLinkerCache();
+
+        await linkerCache.updateAfterRestore([PROGRAM], skip);
+
+        expect(run).not.toHaveBeenCalled();
+        expect(infoSpy.mock.calls).toEqual([
+          ["Skipped ldconfig to save time: no restored library needs the shared library cache rebuilt."],
+        ]);
+      },
+    );
+
+    it("rebuild needed but skipped does not run ldconfig and logs the reason as a notice", async () => {
+      const { linkerCache, run, infoSpy } = createLinkerCache();
+
+      await linkerCache.updateAfterRestore([CACHE_ONLY_LIBRARY], true);
+
+      expect(run).not.toHaveBeenCalled();
+      expect(infoSpy).toHaveBeenCalledWith(
+        "Skipped ldconfig because of unsafe_skip, but the shared library cache needs a rebuild: " +
+          `the loader only finds ${CACHE_ONLY_LIBRARY} through it. ` +
+          "Programs may fail to load a restored library.",
+        { notice: true },
+      );
+    });
+
+    it("ldconfig fails throws its error", async () => {
+      const { linkerCache, run } = createLinkerCache();
+      run.mockRejectedValue(new Error("sudo: a password is required"));
+
+      await expect(linkerCache.updateAfterRestore([CACHE_ONLY_LIBRARY], false)).rejects.toThrow(
+        "sudo: a password is required",
+      );
+    });
   });
 });

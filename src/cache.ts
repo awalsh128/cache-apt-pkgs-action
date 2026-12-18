@@ -5,9 +5,9 @@ import { promises as fs } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { ActionPackageNames, findInstallScript } from "./packages.js";
-import { findLinkerCacheRebuildReason } from "./linker-cache.js";
+import type { LinkerCache } from "./linker-cache.js";
 import { Manifest, ManifestEntry } from "./manifest.js";
-import type { SkippableStep } from "./steps.js";
+import type { SkippableStep } from "./inputs.js";
 import { Alternative, CommandRunner, PackageManager, PackageName } from "ts-apt";
 
 export const CACHE_DEFAULT_DIRNAME = "cache-apt-pkgs";
@@ -156,6 +156,9 @@ export class CacheKey {
   }
 }
 
+/** The part of {@link LinkerCache} a restore uses, so a test can pass a fake. */
+type RestoredLinkerCache = Pick<LinkerCache, "updateAfterRestore">;
+
 /**
  * Computes action cache path and cache keys for package sets.
  */
@@ -165,11 +168,18 @@ export class Cache {
 
   private readonly logger: winston.Logger;
   private readonly commandRunner: CommandRunner;
+  private readonly linkerCache: RestoredLinkerCache;
 
-  constructor(commandRunner: CommandRunner, logger: winston.Logger, cacheDir: string) {
+  constructor(
+    commandRunner: CommandRunner,
+    logger: winston.Logger,
+    cacheDir: string,
+    linkerCache: RestoredLinkerCache,
+  ) {
     this.path = resolveCacheDir(cacheDir);
     this.commandRunner = commandRunner;
     this.logger = logger;
+    this.linkerCache = linkerCache;
   }
 
   /**
@@ -337,7 +347,7 @@ export class Cache {
         ...manifest.entries.flatMap((entry) => entry.filepaths),
         ...(skipAlternatives ? [] : alternativeLinks(alternatives)),
       ];
-      await this.updateLinkerCache(restoredPaths, skipSteps.includes("ldconfig"));
+      await this.linkerCache.updateAfterRestore(restoredPaths, skipSteps.includes("ldconfig"));
     }
   }
 
@@ -367,40 +377,6 @@ export class Cache {
     this.logger.info(`Registering ${alternatives.length} alternatives...`);
     await this.createLinkDirectories(alternatives);
     await packageManager.installAlternatives(alternatives);
-  }
-
-  /**
-   * Runs `ldconfig`, which restore has to do because it never fires dpkg triggers, if a restored file needs it.
-   *
-   * It takes seconds on a GitHub-hosted runner, more than the rest of a typical restore.
-   *
-   * @param restoredPaths Paths of the restored files and links.
-   * @param skip Only report when it was needed.
-   */
-  private async updateLinkerCache(restoredPaths: readonly string[], skip: boolean): Promise<void> {
-    const reason = await findLinkerCacheRebuildReason(restoredPaths, this.commandRunner);
-    if (!reason) {
-      this.logger.info(
-        "Skipped ldconfig to save time: no restored library needs the shared library cache rebuilt.",
-      );
-      return;
-    }
-    if (skip) {
-      this.logger.info(
-        `Skipped ldconfig because of unsafe_skip, but the shared library cache needs a rebuild: ${reason}. ` +
-          "Programs may fail to load a restored library.",
-        { notice: true },
-      );
-      return;
-    }
-
-    const start = performance.now();
-    await this.commandRunner.run("sudo", ["ldconfig"]);
-    const seconds = ((performance.now() - start) / 1000).toFixed(1);
-    this.logger.info(
-      `Rebuilding the shared library cache (ldconfig) added ${seconds}s to this restore, because ${reason}.`,
-      { notice: true },
-    );
   }
 
   /**

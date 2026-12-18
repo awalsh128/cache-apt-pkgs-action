@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import winston from "winston";
-import { runAction, type ActionInputs, type ActionOutputs } from "../src/action.js";
+import { runAction, type ActionOutputs } from "../src/action.js";
+import type { ActionInputs } from "../src/inputs.js";
 import { Manifest, ManifestEntry } from "../src/manifest.js";
 import { CacheKey } from "../src/cache.js";
 import { createPackageName } from "ts-apt";

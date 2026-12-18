@@ -1,5 +1,6 @@
 import fs from "node:fs";
-import type { ActionInputs, ActionOutputs } from "./action.js";
+import type { ActionOutputs } from "./action.js";
+import type { ActionInputs } from "./inputs.js";
 import { CacheKey } from "./cache.js";
 import { packageNameFromJSON, type Alternative, type PackageName } from "ts-apt";
 

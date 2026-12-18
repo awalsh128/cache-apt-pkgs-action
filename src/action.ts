@@ -10,10 +10,8 @@ import {
 import { Cache, CacheKey } from "./cache.js";
 import { Manifest, ManifestEntry } from "./manifest.js";
 import { ActionPackageNames, buildFileList, ownedAlternatives } from "./packages.js";
-import type { SkippableStep } from "./steps.js";
+import type { ActionInputs, EmptyPackageBehavior } from "./inputs.js";
 import winston from "winston";
-
-type EmptyPackageBehavior = "error" | "warn" | "ignore";
 
 const FORCE_UPDATE_INCREMENT = "1";
 
@@ -38,17 +36,6 @@ function describeNotInstallable(packages: readonly NotInstallablePackage[]): str
     return `- '${entry.name}' has no installation candidate.${instead}`;
   });
   return `apt cannot install ${packages.length === 1 ? "a requested package" : "some requested packages"}. Fix the packages input.\n${lines.join("\n")}`;
-}
-
-/** Inputs accepted by the GitHub Action runtime. */
-export interface ActionInputs {
-  readonly packages: string;
-  readonly version: string;
-  readonly executeInstallScripts: boolean;
-  readonly emptyPackagesBehavior: EmptyPackageBehavior;
-  /** Steps to skip to save time, even when they are needed and packages break without them. */
-  readonly unsafeSkip: readonly SkippableStep[];
-  readonly debug: boolean;
 }
 
 /** Outputs emitted by the GitHub Action runtime. */
