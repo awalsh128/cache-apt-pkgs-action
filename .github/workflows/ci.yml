@@ -176,12 +176,9 @@ jobs:
   # The integration jobs only need the bundle uploaded by setup-and-cache, so they start as soon as it is
   # ready instead of waiting for tests; ci-passed still fails the run when lint or tests fail.
   list_all_versions:
-    runs-on: ubuntu-24.04 # expected versions below are from Ubuntu 24.04
+    runs-on: ubuntu-24.04 # expected package names below are from Ubuntu 24.04
     needs: [setup-and-cache]
     name: List all package versions (including deps).
-    env:
-      EXPECTED: >-
-        fonts-liberation2=1:2.1.5-3,gir1.2-atk-1.0=2.52.0-1build1,gir1.2-freedesktop=1.80.1-1,gir1.2-gdkpixbuf-2.0=2.42.10+dfsg-3ubuntu3.3,gir1.2-gtk-3.0=3.24.41-4ubuntu1.3,gir1.2-harfbuzz-0.0=8.3.0-2build2,gir1.2-pango-1.0=1.52.1+ds-1build1,graphviz=2.42.2-9ubuntu0.1,libann0=1.1.2+doc-9build1,libblas3=3.12.0-3build1.1,libcdt5=2.42.2-9ubuntu0.1,libcgraph6=2.42.2-9ubuntu0.1,libgts-0.7-5t64=0.7.6+darcs121130-5.2build1,libgts-bin=0.7.6+darcs121130-5.2build1,libgvc6=2.42.2-9ubuntu0.1,libgvpr2=2.42.2-9ubuntu0.1,libharfbuzz-gobject0=8.3.0-2build2,liblab-gamut1=2.42.2-9ubuntu0.1,liblapack3=3.12.0-3build1.1,libpangoxft-1.0-0=1.52.1+ds-1build1,libpathplan4=2.42.2-9ubuntu0.1,python3-cairo=1.25.1-2build2,python3-gi-cairo=3.48.2-1,python3-numpy=1:1.26.4+ds-6ubuntu1,xdot=1.3-1
     steps:
       # Every integration job starts with these two steps: the second gets the bundle and sets the apt mirror.
       - &checkout_actions
@@ -199,21 +196,26 @@ jobs:
           packages: xdot=1.3-1
           version: ${{ github.run_id }}-${{ github.run_attempt }}-list_all_versions
           debug: ${{ env.DEBUG }}
-      - name: Verify
-        if: |
-          steps.execute.outputs.cache-hit != 'false' ||
-          steps.execute.outputs.all-package-version-list != env.EXPECTED
+      - &verify_cache_miss
+        name: Verify
+        if: steps.execute.outputs.cache-hit != 'false'
         run: |
           echo "cache-hit = ${{ steps.execute.outputs.cache-hit }}"
-          echo "package-version-list = ${{ steps.execute.outputs.package-version-list }}"
-          echo "all-package-version-list = ${{ steps.execute.outputs.all-package-version-list }}"
-          echo "diff all-package-version-list"
-          diff  <(echo "${{ steps.execute.outputs.all-package-version-list }}" ) <(echo "$EXPECTED")
           exit 1
         shell: bash
+      # Versions are read from dpkg, not pinned here: Ubuntu updates them often.
+      - name: Verify the version list
+        uses: ./.github/actions/verify-package-versions
+        with:
+          actual: ${{ steps.execute.outputs.all-package-version-list }}
+          expected-names: >-
+            fonts-liberation2 gir1.2-atk-1.0 gir1.2-freedesktop gir1.2-gdkpixbuf-2.0 gir1.2-gtk-3.0
+            gir1.2-harfbuzz-0.0 gir1.2-pango-1.0 graphviz libann0 libblas3 libcdt5 libcgraph6 libgts-0.7-5t64
+            libgts-bin libgvc6 libgvpr2 libharfbuzz-gobject0 liblab-gamut1 liblapack3 libpangoxft-1.0-0
+            libpathplan4 python3-cairo python3-gi-cairo python3-numpy xdot
 
   list_versions:
-    runs-on: ubuntu-24.04 # expected versions below are from Ubuntu 24.04
+    runs-on: ubuntu-24.04
     needs: [setup-and-cache]
     name: List package versions.
     steps:
@@ -226,16 +228,12 @@ jobs:
           packages: xdot rolldice
           version: ${{ github.run_id }}-${{ github.run_attempt }}-list_versions
           debug: ${{ env.DEBUG }}
-      - name: Verify
-        if: steps.execute.outputs.cache-hit != 'false' || steps.execute.outputs.package-version-list
-          != 'rolldice=1.16-1build3,xdot=1.3-1'
-        run: |
-          echo "cache-hit = ${{ steps.execute.outputs.cache-hit }}"
-          echo "package-version-list = ${{ steps.execute.outputs.package-version-list }}"
-          echo "diff package-version-list"
-          diff  <(echo "${{ steps.execute.outputs.package-version-list }}" ) <(echo "rolldice=1.16-1build3,xdot=1.3-1")
-          exit 1
-        shell: bash
+      - *verify_cache_miss
+      - name: Verify the version list
+        uses: ./.github/actions/verify-package-versions
+        with:
+          actual: ${{ steps.execute.outputs.package-version-list }}
+          expected-names: rolldice xdot
 
   standard_workflow_install:
     runs-on: ubuntu-24.04
@@ -251,13 +249,7 @@ jobs:
           packages: xdot rolldice
           version: ${{ github.run_id }}-${{ github.run_attempt }}-standard_workflow
           debug: ${{ env.DEBUG }}
-      - &verify_cache_miss
-        name: Verify
-        if: steps.execute.outputs.cache-hit != 'false'
-        run: |
-          echo "cache-hit = ${{ steps.execute.outputs.cache-hit }}"
-          exit 1
-        shell: bash
+      - *verify_cache_miss
 
   standard_workflow_install_with_new_version:
     runs-on: ubuntu-24.04

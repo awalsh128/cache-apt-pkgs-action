@@ -116,6 +116,11 @@ Start a new integration job with the `*checkout_actions` step and
 [integration-setup](.github/actions/integration-setup/action.yml), which downloads the bundle and points apt
 at archive.ubuntu.com instead of the Azure mirror.
 
+Check a version list output with
+[verify-package-versions](.github/actions/verify-package-versions/action.yml). It takes the package names
+expected and reads each version from dpkg, because Ubuntu updates versions often; don't pin a version in the
+workflow.
+
 ## Operational Concerns
 
 - Node.js baseline is managed in [package.json](package.json) engines.

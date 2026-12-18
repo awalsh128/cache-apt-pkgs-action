@@ -1,0 +1,20 @@
+name: "Verify a package version list"
+description: "Fails unless a version list output names exactly the expected packages, in order, each with the version dpkg has installed."
+
+inputs:
+  actual:
+    description: "The package-version-list or all-package-version-list output to check."
+    required: true
+  expected-names:
+    description: "The package names expected, space separated, in the order the output lists them."
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Compare with the installed versions
+      shell: bash
+      env:
+        ACTUAL_LIST: ${{ inputs.actual }}
+        EXPECTED_NAMES: ${{ inputs.expected-names }}
+      run: '"$GITHUB_ACTION_PATH/verify.sh"'
