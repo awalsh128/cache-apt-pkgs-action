@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkDependencyPin, type PackageJson, type PackageLock } from "../scripts/ops/check_deps_pin.mts";
+import { checkDependencyPin, type PackageJson, type PackageLock } from "../../scripts/ops/check_deps_pin.mts";
 
 const NAME = "pinned-dep";
 const VERSION = "1.2.3";
