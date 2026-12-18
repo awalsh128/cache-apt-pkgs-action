@@ -1,10 +1,4 @@
-# Generated, vendored or externally managed files Prettier must not rewrite.
-.git/
+# Files Prettier must not rewrite that .gitignore does not already cover.
 .trunk/
 .vscode/
-coverage/
-dist/
-docs/api/
-docs/api-md/
-node_modules/
 package-lock.json

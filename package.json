@@ -72,7 +72,8 @@
     "repo:all:upload": "npm run repo:sync --  upload --target all",
     "release": "semantic-release",
     "release:dry-run": "semantic-release --dry-run",
-    "lint": "eslint src test scripts",
+    "lint": "eslint src test scripts --ext .ts,.mts,.js,.mjs",
+    "lint:fix": "eslint src test scripts --ext .ts,.mts,.js,.mjs --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck:lib": "tsc -p tsconfig.json --noEmit",
@@ -124,5 +125,26 @@
     "type-coverage": {
       "minimatch": "^11.0.8"
     }
+  },
+  "lint-staged": {
+    "*.{ts,mts,js,mjs}": [
+      "prettier --write",
+      "eslint --fix"
+    ],
+    "*.{json,md,MD,yml,yaml}": "prettier --write"
+  },
+  "prettier": {
+    "printWidth": 110,
+    "overrides": [
+      {
+        "files": [
+          "*.md",
+          "*.MD"
+        ],
+        "options": {
+          "proseWrap": "always"
+        }
+      }
+    ]
   }
 }
