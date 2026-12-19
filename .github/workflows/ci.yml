@@ -112,7 +112,7 @@ jobs:
       - name: Check that ci-passed waits for every job
         shell: bash
         run: |
-          missing=$(yq '(.jobs | keys) - .jobs."ci-passed".needs - ["ci-passed"] | join(" ")' .github/workflows/ci.yml)
+          missing=$(yq '((.jobs | keys) - .jobs."ci-passed".needs) - ["ci-passed"] | join(" ")' .github/workflows/ci.yml)
           if [ -n "$missing" ]; then echo "::error::Jobs missing from ci-passed needs: $missing"; exit 1; fi
 
   action-deps-pinned:
