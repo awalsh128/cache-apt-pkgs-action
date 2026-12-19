@@ -1,0 +1,34 @@
+# Posts the required `ci-passed` commit status from the result of a whole CI run, so no job list has to be
+# kept. It runs from the default branch with a write token, so it never checks out or runs the commit.
+name: CI status
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  post-status:
+    # `workflows` matches by name, and a branch can add another workflow named CI.
+    if: ${{ github.event.workflow_run.path == '.github/workflows/ci.yml' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      statuses: write # Post the ci-passed status
+    steps:
+      - name: Post ci-passed status
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          set -euo pipefail
+          state=failure
+          if [[ "$CONCLUSION" == "success" ]]; then state=success; fi
+          gh api "repos/$REPO/statuses/$SHA" -f context=ci-passed -f state="$state" \
+            -f description="CI concluded $CONCLUSION" -f target_url="$RUN_URL"
