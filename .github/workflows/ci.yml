@@ -38,12 +38,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout repository
+      - &checkout_repository
+        name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
-      - name: Setup
+      - &setup
+        name: Setup
         uses: ./.github/actions/setup
 
       # The integration jobs below run this bundle as the action (uses: ./).
@@ -68,18 +70,14 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - *checkout_repository
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           languages: javascript-typescript
 
-      - name: Setup
-        uses: ./.github/actions/setup
+      - *setup
 
       - name: Analyze
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
@@ -91,13 +89,9 @@ jobs:
       contents: read
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - *checkout_repository
 
-      - name: Setup
-        uses: ./.github/actions/setup
+      - *setup
 
       - name: ES Lint
         shell: bash
@@ -122,13 +116,9 @@ jobs:
       contents: read
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - *checkout_repository
 
-      - name: Setup
-        uses: ./.github/actions/setup
+      - *setup
 
       # Fails if ts-apt is linked locally or not pinned to a pushed commit SHA.
       - name: Check Dependency Pins
@@ -142,13 +132,9 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - *checkout_repository
 
-      - name: Setup
-        uses: ./.github/actions/setup
+      - *setup
 
       - name: Test
         shell: bash
@@ -191,7 +177,8 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           sparse-checkout: .github/actions
           persist-credentials: false
-      - uses: ./.github/actions/integration-setup
+      - &integration_setup
+        uses: ./.github/actions/integration-setup
       - name: Execute
         id: execute
         uses: ./
@@ -218,7 +205,7 @@ jobs:
     name: List package versions.
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - name: Execute
         id: execute
         uses: ./
@@ -243,11 +230,11 @@ jobs:
     name: Standard workflow install package and cache.
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - name: Execute
         id: execute
         uses: ./
-        with:
+        with: &standard_workflow_inputs
           packages: xdot rolldice
           version: ${{ github.run_id }}-${{ github.run_attempt }}-standard_workflow
           debug: ${{ env.DEBUG }}
@@ -265,7 +252,7 @@ jobs:
     name: Standard workflow packages with new version.
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - name: Execute
         id: execute
         uses: ./
@@ -281,14 +268,11 @@ jobs:
     name: Standard workflow restore cached packages.
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - name: Execute
         id: execute
         uses: ./
-        with:
-          packages: xdot rolldice
-          version: ${{ github.run_id }}-${{ github.run_attempt }}-standard_workflow
-          debug: ${{ env.DEBUG }}
+        with: *standard_workflow_inputs
       - &verify_cache_hit
         name: Verify
         if: steps.execute.outputs.cache-hit != 'true'
@@ -303,7 +287,7 @@ jobs:
     name: Standard workflow restore with packages out of order.
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - name: Execute
         id: execute
         uses: ./
@@ -319,11 +303,11 @@ jobs:
     name: Standard workflow add another package.
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - name: Execute
         id: execute
         uses: ./
-        with:
+        with: &add_package_inputs
           packages: xdot rolldice distro-info-data
           version: ${{ github.run_id }}-${{ github.run_attempt }}-standard_workflow
           debug: ${{ env.DEBUG }}
@@ -335,14 +319,11 @@ jobs:
     name: Standard workflow restore added package.
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - name: Execute
         id: execute
         uses: ./
-        with:
-          packages: xdot rolldice distro-info-data
-          version: ${{ github.run_id }}-${{ github.run_attempt }}-standard_workflow
-          debug: ${{ env.DEBUG }}
+        with: *add_package_inputs
       - *verify_cache_hit
 
   no_packages:
@@ -351,7 +332,7 @@ jobs:
     name: No packages passed.
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - name: Execute
         id: execute
         uses: ./
@@ -372,7 +353,7 @@ jobs:
     name: "No packages passed, warn."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - name: Execute
         id: execute
         uses: ./
@@ -394,7 +375,7 @@ jobs:
     name: "No packages passed, ignore."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - name: Execute
         id: execute
         uses: ./
@@ -409,7 +390,7 @@ jobs:
     name: Package not found.
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - name: Execute
         id: execute
         uses: ./
@@ -424,7 +405,7 @@ jobs:
     name: Version contains spaces.
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - name: Execute
         id: execute
         uses: ./
@@ -441,7 +422,7 @@ jobs:
     name: "Reinstall existing package (regression issue #36)."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - uses: ./
         with:
           # Some dependencies (libicu-dev) are already on the runner image, the rest are not.
@@ -455,7 +436,7 @@ jobs:
     name: "Install with reported package dependencies not installed (regression issue #37)."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - uses: ./
         with:
           # Python-based packages whose reported dependencies are not all installed.
@@ -469,7 +450,7 @@ jobs:
     name: Debug disabled.
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - uses: ./
         with:
           packages: xdot
@@ -482,7 +463,7 @@ jobs:
     name: "Cache Java CA certs package v2 (regression issue #72)."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - uses: ./
         with:
           packages: default-jre
@@ -496,7 +477,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       # The original report was an Intel oneAPI package whose files have spaces in their
       # paths. libopenal-data ships "/usr/share/openal/hrtf/Default HRTF.mhr" and comes
       # from the Ubuntu archive, so no third-party repo or extra installs are needed.
@@ -512,7 +493,7 @@ jobs:
     name: "Tar error with libboost-dev (regression issue #79)."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - uses: ./
         with:
           packages: libboost-dev
@@ -525,7 +506,7 @@ jobs:
     name: "Tar error with alsa-ucm-conf (regression issue #81)."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - uses: ./
         with:
           packages: alsa-ucm-conf libasound2t64
@@ -538,7 +519,7 @@ jobs:
     name: "Upload logs artifact name (regression issue #89)."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - uses: ./
         with:
           # An architecture-qualified name (colon) must not break the log artifact name.
@@ -552,9 +533,9 @@ jobs:
     name: "Stale apt repo not finding package on restore, install phase (regression issue #106)."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - uses: ./
-        with:
+        with: &regression_106_inputs
           packages: libtk8.6
           version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_106
           debug: ${{ env.DEBUG }}
@@ -565,12 +546,9 @@ jobs:
     name: "Stale apt repo not finding package on restore, restore phase (regression issue #106)."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - uses: ./
-        with:
-          packages: libtk8.6
-          version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_106
-          debug: ${{ env.DEBUG }}
+        with: *regression_106_inputs
 
   regression_260_install:
     runs-on: ubuntu-24.04
@@ -578,9 +556,9 @@ jobs:
     name: "Cache package with update-alternatives links, install phase (regression issue #260)."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - uses: ./
-        with:
+        with: &regression_260_inputs
           packages: libblas3
           version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_260
           debug: ${{ env.DEBUG }}
@@ -594,7 +572,7 @@ jobs:
     name: "Cache package with update-alternatives links, restore phase (regression issue #260)."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       # If the runner image ships libblas3, the links exist before the action runs and this job proves nothing.
       - name: Require that the runner image doesn't already have the package
         run: |
@@ -606,10 +584,7 @@ jobs:
       - name: Execute
         id: execute
         uses: ./
-        with:
-          packages: libblas3
-          version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_260
-          debug: ${{ env.DEBUG }}
+        with: *regression_260_inputs
       - *verify_cache_hit
       - name: Verify the alternatives links were restored
         run: |
@@ -708,9 +683,9 @@ jobs:
     name: "Alternative link in a directory postinst creates, install phase (regression issue #336)."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - uses: ./
-        with:
+        with: &regression_336_inputs
           packages: timgm6mb-soundfont
           version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_336
           debug: ${{ env.DEBUG }}
@@ -723,7 +698,7 @@ jobs:
     name: "Alternative link in a directory postinst creates, restore phase (regression issue #336)."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       # If the runner image has the directory already, this job proves nothing.
       - name: Require that the runner image doesn't already have the directory
         run: |
@@ -735,10 +710,7 @@ jobs:
       - name: Execute
         id: execute
         uses: ./
-        with:
-          packages: timgm6mb-soundfont
-          version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_336
-          debug: ${{ env.DEBUG }}
+        with: *regression_336_inputs
       - *verify_cache_hit
       - name: Verify the alternatives links were restored
         run: |
@@ -754,9 +726,9 @@ jobs:
     name: "Cache pdftk, provided by pdftk-java through update-alternatives, install phase (regression issue #167)."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - uses: ./
-        with:
+        with: &regression_167_inputs
           packages: pdftk
           version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_167
           debug: ${{ env.DEBUG }}
@@ -769,7 +741,7 @@ jobs:
     name: "Cache pdftk, provided by pdftk-java through update-alternatives, restore phase (regression issue #167)."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       # If the runner image ships pdftk-java, the link exists before the action runs and this job proves nothing.
       - name: Require that the runner image doesn't already have the package
         run: |
@@ -781,10 +753,7 @@ jobs:
       - name: Execute
         id: execute
         uses: ./
-        with:
-          packages: pdftk
-          version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_167
-          debug: ${{ env.DEBUG }}
+        with: *regression_167_inputs
       - *verify_cache_hit
       - name: Verify pdftk is on the PATH
         run: |
@@ -802,7 +771,7 @@ jobs:
     name: "Cache packages with multi-arch cache key."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - uses: ./
         with:
           packages: libfuse2
@@ -815,7 +784,7 @@ jobs:
     name: "Cache virtual package."
     steps:
       - *checkout_actions
-      - uses: ./.github/actions/integration-setup
+      - *integration_setup
       - uses: ./
         with:
           packages: libvips
