@@ -7,7 +7,9 @@ This document contains maintainer-oriented notes that are intentionally separate
 Run `npm ci` after cloning; it installs the husky hooks through the `prepare` script. The Node.js version is
 pinned in [.node_ver](.node_ver) (used by the workflows through `node-version-file`) and `engines` in
 [package.json](package.json). Shared VS Code settings and recommended extensions are committed in
-[.vscode](.vscode) (`npm run check:configs` validates them). There is no devcontainer.
+[.vscode](.vscode) (`npm run check:configs` validates them). [.editorconfig](.editorconfig) sets the
+110-column line width that Prettier and the editor share; the other Prettier options are under `prettier` in
+[package.json](package.json). There is no devcontainer.
 
 To authenticate with GitHub (and set up git to use those credentials) run `npm run gh:auth`.
 

@@ -1,4 +1,3 @@
 # Files Prettier must not rewrite that .gitignore does not already cover.
-.trunk/
 .vscode/
 package-lock.json

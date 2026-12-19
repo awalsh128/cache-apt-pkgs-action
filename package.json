@@ -104,6 +104,7 @@
     "lint-staged": "^17.6.1",
     "npm-run-all": "^4.1.5",
     "prettier": "3.9.6",
+    "prettier-plugin-padding-lines": "^0.1.1",
     "rollup": "^4.68.0",
     "semantic-release": "^25.0.5",
     "type-coverage": "^2.29.7",
@@ -134,7 +135,10 @@
     "*.{json,md,MD,yml,yaml}": "prettier --write"
   },
   "prettier": {
-    "printWidth": 110,
+    "trailingComma": "es5",
+    "plugins": [
+      "prettier-plugin-padding-lines"
+    ],
     "overrides": [
       {
         "files": [
