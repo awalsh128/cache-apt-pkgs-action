@@ -49,7 +49,7 @@ describe("runAction", () => {
       ],
       cacheKey,
       MANIFEST_INPUTS,
-      MANIFEST_OUTPUTS,
+      MANIFEST_OUTPUTS
     );
 
     const mockCache = {
@@ -65,15 +65,15 @@ describe("runAction", () => {
       inputs,
       mockCommandRunner as never,
       mockCache as never,
-      new ActionsLogger({ core: fakeCore() }),
+      new ActionsLogger({ core: fakeCore() })
     );
 
     expect(outputs.cacheHit).toBe(true);
     expect(outputs.packageVersionList).toBe(
-      `${PKG_NAME}=${PKG_VER},${PKG2_NAME}=${PKG_VER},${PKG3_NAME}=${PKG_VER}`,
+      `${PKG_NAME}=${PKG_VER},${PKG2_NAME}=${PKG_VER},${PKG3_NAME}=${PKG_VER}`
     );
     expect(outputs.allPackageVersionList).toBe(
-      `${PKG_NAME}=${PKG_VER},${PKG2_NAME}=${PKG_VER},${PKG3_NAME}=${PKG_VER}`,
+      `${PKG_NAME}=${PKG_VER},${PKG2_NAME}=${PKG_VER},${PKG3_NAME}=${PKG_VER}`
     );
   });
 
@@ -90,7 +90,7 @@ describe("runAction", () => {
       inputs.version,
       "0",
       process.arch,
-      ActionPackageNames.fromInput(inputs.packages),
+      ActionPackageNames.fromInput(inputs.packages)
     );
     // Install order, with a native-arch dependency and a foreign-arch request.
     const manifest = new Manifest(
@@ -102,7 +102,7 @@ describe("runAction", () => {
       ],
       cacheKey,
       MANIFEST_INPUTS,
-      MANIFEST_OUTPUTS,
+      MANIFEST_OUTPUTS
     );
     const mockCache = { loadAndRestore: async () => manifest };
 
@@ -110,12 +110,12 @@ describe("runAction", () => {
       inputs,
       {} as never,
       mockCache as never,
-      new ActionsLogger({ core: fakeCore() }),
+      new ActionsLogger({ core: fakeCore() })
     );
 
     expect(outputs.packageVersionList).toBe(`${PKG_NAME}=${PKG_VER},${PKG2_NAME}:${FOREIGN_ARCH}=${PKG_VER}`);
     expect(outputs.allPackageVersionList).toBe(
-      `${PKG_NAME}=${PKG_VER},${PKG2_NAME}:${FOREIGN_ARCH}=${PKG_VER},${PKG3_NAME}=${PKG_VER}`,
+      `${PKG_NAME}=${PKG_VER},${PKG2_NAME}:${FOREIGN_ARCH}=${PKG_VER},${PKG3_NAME}=${PKG_VER}`
     );
   });
 });

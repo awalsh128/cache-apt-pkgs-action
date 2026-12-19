@@ -46,7 +46,7 @@ describe("gh-sync", { skip }, () => {
 echo "$*" >>"${work}/calls.log"
 [[ "$1" == auth ]] && exit 0
 jq -c --arg k "$*" '.[$k] // empty' "${work}/canned.json"
-`,
+`
     );
     chmodSync(fake, 0o755);
   });
@@ -81,7 +81,7 @@ jq -c --arg k "$*" '.[$k] // empty' "${work}/canned.json"
   it("refuses to retarget an existing tag", () => {
     writeFileSync(
       path.join(work, ".github/repo-tags.json"),
-      JSON.stringify({ owner: "o", repo: "r", exportedAt: "", tags: [{ name: "v1", sha: "bbb" }] }),
+      JSON.stringify({ owner: "o", repo: "r", exportedAt: "", tags: [{ name: "v1", sha: "bbb" }] })
     );
     const { status, out } = run(["upload", "--owner", "o", "--repo", "r", "--target", "tags"]);
     assert.equal(status, 1);

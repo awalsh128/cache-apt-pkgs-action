@@ -103,6 +103,7 @@ export function assertNonEmpty(value: string, message: string, usageMessage?: st
     if (usageMessage) {
       console.error(usageMessage);
     }
+
     fail(message);
   }
 }
@@ -146,7 +147,7 @@ export function readNodeMajorVersion(rootDir = ROOT_DIR): string {
     fileText = readFileSync(nodeVersionPath, "utf8");
   } catch (error) {
     fail(
-      `Missing or unreadable version file at ${nodeVersionPath}: ${error instanceof Error ? error.message : String(error)}`,
+      `Missing or unreadable version file at ${nodeVersionPath}: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 
@@ -163,6 +164,7 @@ export function readNodeMajorVersion(rootDir = ROOT_DIR): string {
   if (rawVersion.length === 0) {
     fail(".node_ver must contain exactly one non-empty line.");
   }
+
   if (!/^\d+$/.test(rawVersion)) {
     fail(".node_ver must contain only the Node.js major version (e.g. 20, 24).");
   }
@@ -171,7 +173,7 @@ export function readNodeMajorVersion(rootDir = ROOT_DIR): string {
 }
 
 function normalizeExecOptions(
-  optionsOrQuiet: boolean | ExecFileSyncOptions | undefined,
+  optionsOrQuiet: boolean | ExecFileSyncOptions | undefined
 ): ExecFileSyncOptions {
   if (typeof optionsOrQuiet === "boolean") {
     return {
@@ -198,7 +200,7 @@ function normalizeExecOptions(
 
 function normalizeSpawnOptions(
   optionsOrQuiet: boolean | SpawnSyncOptions | undefined,
-  forcePipe = false,
+  forcePipe = false
 ): SpawnSyncOptions {
   if (typeof optionsOrQuiet === "boolean") {
     return {
@@ -221,7 +223,7 @@ function normalizeSpawnOptions(
 export function run(
   command: string,
   args: string[] = [],
-  optionsOrQuiet: boolean | ExecFileSyncOptions | undefined = undefined,
+  optionsOrQuiet: boolean | ExecFileSyncOptions | undefined = undefined
 ) {
   const options = normalizeExecOptions(optionsOrQuiet);
   try {
@@ -235,7 +237,7 @@ export function run(
 export function tryRun(
   command: string,
   args: string[] = [],
-  optionsOrQuiet: boolean | SpawnSyncOptions | undefined = undefined,
+  optionsOrQuiet: boolean | SpawnSyncOptions | undefined = undefined
 ) {
   const options = normalizeSpawnOptions(optionsOrQuiet);
   const result = spawnSync(command, args, options);
@@ -255,7 +257,7 @@ export function tryRun(
 export function runCaptureOutput(
   command: string,
   args: string[] = [],
-  options: boolean | SpawnSyncOptions | undefined = undefined,
+  options: boolean | SpawnSyncOptions | undefined = undefined
 ) {
   const normalizedOptions = normalizeSpawnOptions(options, true);
   const result = spawnSync(command, args, normalizedOptions);
@@ -263,9 +265,10 @@ export function runCaptureOutput(
   if (result.error) {
     throw new Error(`Failed to spawn '${command} ${args.join(" ")}'. ${result.error.message}`);
   }
+
   if (result.status !== 0) {
     throw new Error(
-      `Command '${command} ${args.join(" ")}' exited with status ${result.status}:\n${String(result.stderr ?? "").trim()}`,
+      `Command '${command} ${args.join(" ")}' exited with status ${result.status}:\n${String(result.stderr ?? "").trim()}`
     );
   }
 
@@ -346,7 +349,7 @@ export async function runMain(action: () => void | Promise<void>, exitCode = 1):
 export async function confirmPrompt(
   message: string,
   yesPattern: RegExp = /^[yY]$/,
-  noPattern: RegExp = /^[nN]$/,
+  noPattern: RegExp = /^[nN]$/
 ) {
   const rl = readline.createInterface({
     input: process.stdin,
@@ -367,11 +370,13 @@ export async function confirmPrompt(
       if (yesPattern.test(answer) || answer.trim() === "") {
         return;
       }
+
       if (noPattern.test(answer)) {
         fail("Aborted.", 0);
       }
+
       logError(
-        `Invalid option '${answer}' selected. Options are: ${getText(yesPattern)} or ${getText(noPattern)}`,
+        `Invalid option '${answer}' selected. Options are: ${getText(yesPattern)} or ${getText(noPattern)}`
       );
     }
   } finally {

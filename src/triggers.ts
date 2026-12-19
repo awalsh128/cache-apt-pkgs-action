@@ -54,6 +54,7 @@ function binfmtCommands(files: readonly string[]): TriggerCommand[] {
   if (confNames.length === 0) {
     return imports;
   }
+
   return [["/usr/lib/systemd/systemd-binfmt", ...confNames], ...imports];
 }
 
@@ -88,7 +89,7 @@ function texCommands(files: readonly string[]): TriggerCommand[] {
   const maps = files.some((file) => file.startsWith(`${TEX_CONFIG_DIR}/fontmap-cfg/`));
   const formats = files.some(
     (file) =>
-      file.startsWith(`${TEX_CONFIG_DIR}/fmtutil-cnf/`) || file.startsWith(`${TEX_CONFIG_DIR}/hyphen-cfg/`),
+      file.startsWith(`${TEX_CONFIG_DIR}/fmtutil-cnf/`) || file.startsWith(`${TEX_CONFIG_DIR}/hyphen-cfg/`)
   );
   const listFiles: TriggerCommand = ["/usr/bin/mktexlsr"];
   return [
@@ -192,7 +193,7 @@ export class Triggers {
     commandRunner: CommandRunner,
     logger: winston.Logger,
     root: string = "/",
-    arch: NodeJS.Architecture = process.arch,
+    arch: NodeJS.Architecture = process.arch
   ) {
     this.commandRunner = commandRunner;
     this.logger = logger;
@@ -249,6 +250,7 @@ export class Triggers {
       const others = files.length > 1 ? ` and ${files.length - 1} more` : "";
       needed.push({ trigger, commands, reason: `the restore added /${files[0]}${others}` });
     }
+
     return needed;
   }
 
@@ -272,6 +274,7 @@ export class Triggers {
         this.logger.debug(`Not found: ${program}`);
       }
     }
+
     return runnable;
   }
 
@@ -279,7 +282,7 @@ export class Triggers {
     if (skip) {
       this.logger.info(
         `Skipped ${trigger.name} because of unsafe_skip, but it was needed: ${reason}. ${trigger.consequence}`,
-        { notice: true },
+        { notice: true }
       );
       return;
     }
@@ -288,6 +291,7 @@ export class Triggers {
     for (const command of commands) {
       await this.commandRunner.run("sudo", [...command]);
     }
+
     const seconds = ((performance.now() - start) / 1000).toFixed(1);
     this.logger.info(`Running ${trigger.name} added ${seconds}s to this restore, because ${reason}.`, {
       notice: true,

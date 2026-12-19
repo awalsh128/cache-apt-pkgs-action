@@ -23,7 +23,7 @@ describe("cache", () => {
         CACHE_VER,
         FORCE_UPDATE_INCREMENT,
         ARCH,
-        ActionPackageNames.fromInput(SERIALIZED_INPUT_PACKAGE_NAMES),
+        ActionPackageNames.fromInput(SERIALIZED_INPUT_PACKAGE_NAMES)
       );
       expect(key.hash).toBe(HASH);
     });
@@ -33,7 +33,7 @@ describe("cache", () => {
         CACHE_VER,
         FORCE_UPDATE_INCREMENT,
         ARCH,
-        ActionPackageNames.fromInput(INPUT_PACKAGE_NAMES.reverse().join(" ")),
+        ActionPackageNames.fromInput(INPUT_PACKAGE_NAMES.reverse().join(" "))
       );
       expect(key.hash).toBe(HASH);
     });
@@ -43,7 +43,7 @@ describe("cache", () => {
         CACHE_VER,
         FORCE_UPDATE_INCREMENT,
         ARCH,
-        ActionPackageNames.fromInput(SERIALIZED_INPUT_PACKAGE_NAMES),
+        ActionPackageNames.fromInput(SERIALIZED_INPUT_PACKAGE_NAMES)
       );
 
       expect(key.toJSON(false)).toBe(CACHE_KEY_JSON);
@@ -53,8 +53,8 @@ describe("cache", () => {
           CACHE_VER,
           FORCE_UPDATE_INCREMENT,
           ARCH,
-          ActionPackageNames.fromInput(SERIALIZED_INPUT_PACKAGE_NAMES),
-        ),
+          ActionPackageNames.fromInput(SERIALIZED_INPUT_PACKAGE_NAMES)
+        )
       );
     });
   });

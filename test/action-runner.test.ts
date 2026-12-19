@@ -79,7 +79,7 @@ describe("ActionRunner", () => {
     const packageNames = ActionPackageNames.fromInput("curl");
     const cacheKey = new CacheKey("v1", "0", process.arch, packageNames);
     cache.loadAndRestore.mockResolvedValue(
-      new Manifest(new Date(), [], cacheKey, MANIFEST_INPUTS, MANIFEST_OUTPUTS),
+      new Manifest(new Date(), [], cacheKey, MANIFEST_INPUTS, MANIFEST_OUTPUTS)
     );
     vi.mocked(createPackageManager).mockResolvedValue({
       getNativeArchitecture: vi.fn().mockResolvedValue(NATIVE_ARCH),
@@ -185,7 +185,7 @@ describe("ActionRunner", () => {
     const packageNames = ActionPackageNames.fromInput("curl");
     const cacheKey = new CacheKey("v1", "1", process.arch, packageNames);
     cache.loadAndRestore.mockResolvedValue(
-      new Manifest(new Date(), [], cacheKey, MANIFEST_INPUTS, MANIFEST_OUTPUTS),
+      new Manifest(new Date(), [], cacheKey, MANIFEST_INPUTS, MANIFEST_OUTPUTS)
     );
     const restoreManager = { getNativeArchitecture: vi.fn().mockResolvedValue(NATIVE_ARCH) };
     vi.mocked(createPackageManager).mockResolvedValue(restoreManager as never);
@@ -251,7 +251,7 @@ describe("ActionRunner", () => {
       await expect(failure).rejects.toThrow("Fix the packages input.");
       await expect(failure).rejects.toHaveProperty("cause", cause);
       expect(cache.archiveAndSave).not.toHaveBeenCalled();
-    },
+    }
   );
 
   it("runAction cache miss with an install failure that is not a package problem rethrows it", async () => {
@@ -324,7 +324,7 @@ describe("ActionRunner", () => {
     expect(core.startGroup.mock.calls).toEqual(steps.map((step) => [step]));
     expect(core.endGroup).toHaveBeenCalledTimes(steps.length);
     expect(core.info.mock.calls).toEqual(
-      steps.map((step) => [expect.stringMatching(new RegExp(`^${step} \\(\\d+ms\\)$`))]),
+      steps.map((step) => [expect.stringMatching(new RegExp(`^${step} \\(\\d+ms\\)$`))])
     );
   });
 
@@ -361,7 +361,7 @@ describe("ActionRunner", () => {
         expect(warnSpy).toHaveBeenCalledWith("Packages argument is empty.");
         expect(cache.loadAndRestore).not.toHaveBeenCalled();
         expect(createPackageManager).not.toHaveBeenCalled();
-      },
+      }
     );
 
     it.each(EMPTY_LISTS)(
@@ -376,7 +376,7 @@ describe("ActionRunner", () => {
         expect(warnSpy).not.toHaveBeenCalled();
         expect(cache.loadAndRestore).not.toHaveBeenCalled();
         expect(createPackageManager).not.toHaveBeenCalled();
-      },
+      }
     );
 
     it.each(["123 abc", " leading", "trailing ", "a b c"])(
@@ -385,10 +385,10 @@ describe("ActionRunner", () => {
         const { runner, cache } = createRunner();
 
         await expect(runner.runAction({ ...INPUTS, version })).rejects.toThrow(
-          `Version value '${version}' cannot contain spaces.`,
+          `Version value '${version}' cannot contain spaces.`
         );
         expect(cache.loadAndRestore).not.toHaveBeenCalled();
-      },
+      }
     );
   });
 
@@ -396,7 +396,7 @@ describe("ActionRunner", () => {
     const { runner, cache } = createRunner();
     const cacheKey = new CacheKey("v1", "0", process.arch, ActionPackageNames.fromInput("curl"));
     cache.loadAndRestore.mockResolvedValue(
-      new Manifest(new Date(), [], cacheKey, MANIFEST_INPUTS, MANIFEST_OUTPUTS),
+      new Manifest(new Date(), [], cacheKey, MANIFEST_INPUTS, MANIFEST_OUTPUTS)
     );
     const update = vi.fn();
     vi.mocked(createPackageManager).mockResolvedValue({

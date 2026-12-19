@@ -43,9 +43,10 @@ export function parseSkipSteps(value: string): SkippableStep[] {
   if (unknown.length > 0) {
     throw new Error(
       `unsafe_skip has unknown names: ${unknown.join(", ")}. ` +
-        `Valid names are: ${[ALL_STEPS, ...SKIPPABLE_STEPS].join(", ")}.`,
+        `Valid names are: ${[ALL_STEPS, ...SKIPPABLE_STEPS].join(", ")}.`
     );
   }
+
   return SKIPPABLE_STEPS.filter((step) => names.includes(ALL_STEPS) || names.includes(step));
 }
 
@@ -63,6 +64,7 @@ export function parseEmptyPackagesBehavior(value: string): EmptyPackageBehavior 
   if (value === "") {
     return DEFAULT_EMPTY_PACKAGES_BEHAVIOR;
   }
+
   if (value === "error" || value === "warn" || value === "ignore") {
     return value;
   }

@@ -13,7 +13,7 @@ const EXEC_LOG_FILENAME = "capa_exec.log";
 /** File transport whose lines carry a timestamp, so a slow step can be found in the uploaded logs. */
 function createStream(
   filepath: string,
-  format: ReturnType<typeof winston.format.combine>,
+  format: ReturnType<typeof winston.format.combine>
 ): winston.transports.StreamTransportInstance {
   return new winston.transports.Stream({
     stream: fs.createWriteStream(filepath, {
@@ -35,7 +35,7 @@ export class Artifacts {
     /** Whether debug is enabled which affects artifacts otherwise not. */
     readonly debug: boolean = false,
     /** Unique runner ID of the GitHub Action workflow run. */
-    readonly runId: string = process.env.GITHUB_RUN_ID ?? `ghrunid-notfound-${crypto.randomUUID()}`,
+    readonly runId: string = process.env.GITHUB_RUN_ID ?? `ghrunid-notfound-${crypto.randomUUID()}`
   ) {}
 
   /** Upload artifacts to GitHub Actions via [@actions/artifact]. */
@@ -65,7 +65,7 @@ export class Artifacts {
       this.dir,
       {
         retentionDays: 7,
-      },
+      }
     );
     return this.runId;
   }
@@ -82,7 +82,7 @@ function createExecLogger(debug: boolean, filepath: string): winston.Logger {
     level: "debug",
     format: winston.format.combine(
       winston.format.colorize(),
-      winston.format.printf(({ level, message }) => `${level}: ${message}`),
+      winston.format.printf(({ level, message }) => `${level}: ${message}`)
     ),
     transports: [
       new winston.transports.Console({ level: jobLogLevel(debug) }),
@@ -91,9 +91,9 @@ function createExecLogger(debug: boolean, filepath: string): winston.Logger {
         winston.format.combine(
           winston.format.timestamp(),
           winston.format.printf(
-            ({ timestamp, level, message }) => `${String(timestamp)} ${level}: ${message}`,
-          ),
-        ),
+            ({ timestamp, level, message }) => `${String(timestamp)} ${level}: ${message}`
+          )
+        )
       ),
     ],
   });
@@ -121,7 +121,7 @@ function jobLogCore(debug: boolean): NonNullable<ActionsLoggerOptions["core"]> {
 function createGitHubLogger(debug: boolean, filepath: string): ActionsLogger {
   const file = createStream(
     filepath,
-    winston.format.combine(winston.format.timestamp(), winston.format.json()),
+    winston.format.combine(winston.format.timestamp(), winston.format.json())
   );
   // `env` is empty so that `debug` alone sets the job log level.
   const logger = new ActionsLogger({ core: jobLogCore(debug), env: {}, transports: [file] });

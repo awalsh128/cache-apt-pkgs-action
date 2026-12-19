@@ -57,6 +57,7 @@ function isSymlink(filePath: string): boolean {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       return false;
     }
+
     throw error;
   }
 }
@@ -74,14 +75,14 @@ export function checkDependencyPin(
   name: string,
   packageJson: PackageJson,
   packageLock: PackageLock,
-  rootDir: string = ROOT_DIR,
+  rootDir: string = ROOT_DIR
 ): string[] {
   const problems: string[] = [];
 
   const modulePath = path.join(rootDir, "node_modules", name);
   if (isSymlink(modulePath)) {
     problems.push(
-      `node_modules/${name} is a symlink to ${fs.readlinkSync(modulePath)}; unlink it and run 'npm ci' first.`,
+      `node_modules/${name} is a symlink to ${fs.readlinkSync(modulePath)}; unlink it and run 'npm ci' first.`
     );
   }
 
@@ -90,11 +91,12 @@ export function checkDependencyPin(
     problems.push(`package.json has no ${name} dependency.`);
     return problems;
   }
+
   const sha = SHA_PIN_PATTERN.exec(spec)?.[1];
   const isExactVersion = EXACT_VERSION_PATTERN.test(spec);
   if (sha === undefined && !isExactVersion) {
     problems.push(
-      `package.json ${name} '${spec}' is not pinned to an exact registry version or a full commit SHA.`,
+      `package.json ${name} '${spec}' is not pinned to an exact registry version or a full commit SHA.`
     );
     return problems;
   }
@@ -118,11 +120,13 @@ export function checkDependencyPin(
     if (entry.version !== spec) {
       problems.push(`package-lock.json ${name} version '${entry.version}' does not match pin ${spec}.`);
     }
+
     if (!entry.resolved?.startsWith(NPM_REGISTRY_URL)) {
       problems.push(
-        `package-lock.json ${name} resolved '${entry.resolved}' is not from ${NPM_REGISTRY_URL}.`,
+        `package-lock.json ${name} resolved '${entry.resolved}' is not from ${NPM_REGISTRY_URL}.`
       );
     }
+
     if (!entry.integrity?.startsWith("sha512-")) {
       problems.push(`package-lock.json ${name} has no sha512 integrity hash.`);
     }
@@ -144,6 +148,7 @@ function main(): void {
   for (const problem of problems) {
     logError(problem);
   }
+
   if (problems.length > 0) {
     fail(`Dependency pin check failed with ${problems.length} error(s).`);
   }

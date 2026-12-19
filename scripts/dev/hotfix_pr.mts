@@ -74,7 +74,7 @@ function pushChanges(issueId: string, fixType: string, syncBranch: BranchName, s
       "--jq",
       ".[0].url",
     ],
-    { cwd: ROOT_DIR },
+    { cwd: ROOT_DIR }
   );
 
   if (prUrl) {
@@ -106,7 +106,7 @@ const hotfixCommand = defineCommand({
     createOrCheckoutBranch(issueId, hotfixBranch, base);
 
     await confirmPrompt(
-      "Edit files and confirm to continue. This can always be rerun to pickup where you left off. Continue?",
+      "Edit files and confirm to continue. This can always be rerun to pickup where you left off. Continue?"
     );
 
     pushChanges(issueId, "fix", hotfixBranch, base);

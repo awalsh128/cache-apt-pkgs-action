@@ -127,7 +127,7 @@ function groupUsesByActionPath(uses: ActionUse[]): Map<string, ActionUse[]> {
 function findActionRefChanges(
   filePath: string,
   previousContent: string,
-  currentContent: string,
+  currentContent: string
 ): ActionRefChange[] {
   const previousByPath = groupUsesByActionPath(extractActionUses(previousContent));
   const currentByPath = groupUsesByActionPath(extractActionUses(currentContent));
@@ -145,6 +145,7 @@ function findActionRefChanges(
       if (!previousUse || !currentUse) {
         continue;
       }
+
       if (previousUse.ref === currentUse.ref) {
         continue;
       }
@@ -182,7 +183,7 @@ function findActionRefChanges(
 function getChangedWorkflowYamlFiles(diffRange: string): string[] {
   const files = runGitNameOnly(
     ["diff", "--name-only", "--diff-filter=ACMR", diffRange, "--", ".github/workflows", ".github/actions"],
-    ROOT_DIR,
+    ROOT_DIR
   );
 
   return files.filter((filePath) => {
@@ -207,7 +208,7 @@ function validateModifiedActionRefs(baseRef: string, headRef: string): string[] 
   const fetched = tryGit(["fetch", "--no-tags", "--depth=200", "origin", baseRef, headRef]);
   if (!fetched.ok) {
     errors.push(
-      `Unable to fetch refs for action pin checks (${baseRef}, ${headRef}): ${fetched.stderr || "unknown error"}`,
+      `Unable to fetch refs for action pin checks (${baseRef}, ${headRef}): ${fetched.stderr || "unknown error"}`
     );
     return errors;
   }
@@ -240,7 +241,7 @@ function validateModifiedActionRefs(baseRef: string, headRef: string): string[] 
   for (const change of actionRefChanges) {
     if (!SHA_PIN_PATTERN.test(change.currentRef)) {
       errors.push(
-        `${change.filePath}:${change.lineNumber} '${change.actionPath}@${change.currentRef}' must use a full 40-character commit SHA pin.`,
+        `${change.filePath}:${change.lineNumber} '${change.actionPath}@${change.currentRef}' must use a full 40-character commit SHA pin.`
       );
       continue;
     }
@@ -257,7 +258,7 @@ function validateModifiedActionRefs(baseRef: string, headRef: string): string[] 
 
       if (!previousSha || !currentSha) {
         warnings.push(
-          `${change.filePath}:${change.lineNumber} could not resolve refs for '${change.actionPath}' to compare version progression.`,
+          `${change.filePath}:${change.lineNumber} could not resolve refs for '${change.actionPath}' to compare version progression.`
         );
         continue;
       }
@@ -266,20 +267,20 @@ function validateModifiedActionRefs(baseRef: string, headRef: string): string[] 
       const currentVersion = shaToBestVersion.get(currentSha);
       if (!previousVersion || !currentVersion) {
         warnings.push(
-          `${change.filePath}:${change.lineNumber} no semver release tags found for '${change.actionPath}' refs; skipping downgrade check.`,
+          `${change.filePath}:${change.lineNumber} no semver release tags found for '${change.actionPath}' refs; skipping downgrade check.`
         );
         continue;
       }
 
       if (compareSemVer(currentVersion, previousVersion) < 0) {
         errors.push(
-          `${change.filePath}:${change.lineNumber} '${change.actionPath}' was downgraded from ${formatSemVer(previousVersion)} to ${formatSemVer(currentVersion)}.`,
+          `${change.filePath}:${change.lineNumber} '${change.actionPath}' was downgraded from ${formatSemVer(previousVersion)} to ${formatSemVer(currentVersion)}.`
         );
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       errors.push(
-        `${change.filePath}:${change.lineNumber} failed to validate '${change.actionPath}': ${message}`,
+        `${change.filePath}:${change.lineNumber} failed to validate '${change.actionPath}': ${message}`
       );
     }
   }
@@ -304,11 +305,11 @@ function getProhibitedPathsChanges(): string[] {
   const unstaged = runGitNameOnly(["diff", "--name-only", "--", ...prohibitedPaths], ROOT_DIR);
   const untracked = runGitNameOnly(
     ["ls-files", "--others", "--exclude-standard", "--", ...prohibitedPaths],
-    ROOT_DIR,
+    ROOT_DIR
   );
 
   return [...new Set([...staged, ...unstaged, ...untracked])].sort((left, right) =>
-    left.localeCompare(right),
+    left.localeCompare(right)
   );
 }
 
@@ -339,7 +340,7 @@ async function runChecks(options: PrCheckOptions): Promise<string[]> {
   if (baseRef.length > 0 && headRef.length > 0) {
     if (baseRef === PROMOTION_BRANCH && headRef !== STAGING_BRANCH) {
       errors.push(
-        `Merge to '${PROMOTION_BRANCH}' is only allowed from '${STAGING_BRANCH}'. Current source: '${headRef}'.`,
+        `Merge to '${PROMOTION_BRANCH}' is only allowed from '${STAGING_BRANCH}'. Current source: '${headRef}'.`
       );
       errors.push(`To fix this, target '${STAGING_BRANCH}' instead and promote it with promote.yml.`);
     }
@@ -354,7 +355,7 @@ async function runChecks(options: PrCheckOptions): Promise<string[]> {
       `Detected prohibited path changes in:\n${changedPaths.join(", ")}\n` +
         `Please remove changes to these paths before proceeding.\n` +
         `These paths are restricted and should not be modified in pull requests.\n` +
-        `Prohibited paths include:\n  -${PROHIBITED_PATHS.join("\n  -")}.`,
+        `Prohibited paths include:\n  -${PROHIBITED_PATHS.join("\n  -")}.`
     );
   }
 
@@ -387,7 +388,7 @@ const prChecksCommand = defineCommand({
       b: "baseRef",
       h: "headRef",
       a: "allowAdminBypass",
-    },
+    }
   ),
   action: async (options: PrCheckOptions) => {
     const errors = await runChecks(options);
@@ -401,6 +402,7 @@ const prChecksCommand = defineCommand({
     for (const error of errors) {
       logError(error);
     }
+
     if (allowAdminBypass) {
       logWarn("Admin bypass is allowed for this pull request actor. Treating as warning only.");
     } else {

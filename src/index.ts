@@ -19,7 +19,7 @@ import { parseEmptyPackagesBehavior, parseSkipSteps, type ActionInputs } from ".
  * @param bundleDir Directory of the running bundle (i.e. dist/action).
  */
 function ensureBundledScriptsExecutable(
-  bundleDir: string = path.dirname(fileURLToPath(import.meta.url)),
+  bundleDir: string = path.dirname(fileURLToPath(import.meta.url))
 ): void {
   const aptFastPath = path.join(bundleDir, "..", "scripts", "dist", "apt-fast.sh");
   if (fs.existsSync(aptFastPath)) {
@@ -66,7 +66,7 @@ async function main(): Promise<void> {
       inputs,
       commandRunner,
       new Cache(commandRunner, instruments.appLogger, instruments.cacheDir, linkerCache, triggers),
-      instruments.appLogger,
+      instruments.appLogger
     );
 
     core.setOutput("cache-hit", String(outputs.cacheHit));

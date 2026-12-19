@@ -125,7 +125,7 @@ export class CacheKey {
       obj.version!,
       obj.forceUpdateIncrement!,
       obj.arch!,
-      ActionPackageNames.fromJSON(obj.packageNames!),
+      ActionPackageNames.fromJSON(obj.packageNames!)
     );
   }
 
@@ -141,14 +141,17 @@ export class CacheKey {
     // Helper to sort keys recursively
     const sortObj = (o: unknown): unknown => {
       if (o === null || typeof o !== "object") return o;
+
       if (Array.isArray(o)) return o.map(sortObj);
+
       const record = o as Record<string, unknown>;
       return Object.fromEntries(
         Object.keys(record)
           .sort()
-          .map((key) => [key, sortObj(record[key])]),
+          .map((key) => [key, sortObj(record[key])])
       );
     };
+
     return JSON.stringify(sortObj(this), null, readable ? 2 : 0);
   }
 
@@ -180,7 +183,7 @@ export class Cache {
     logger: winston.Logger,
     cacheDir: string,
     linkerCache: RestoredLinkerCache,
-    triggers: RestoredTriggers,
+    triggers: RestoredTriggers
   ) {
     this.path = resolveCacheDir(cacheDir);
     this.commandRunner = commandRunner;
@@ -212,8 +215,9 @@ export class Cache {
       this.logger.debug(`No ${scriptType} script found for package ${packageName.serialize()}, skipping`);
       return;
     }
+
     this.logger.info(
-      `Running ${scriptType} script '${path.basename(scriptPath)}' for package ${packageName.serialize()}...`,
+      `Running ${scriptType} script '${path.basename(scriptPath)}' for package ${packageName.serialize()}...`
     );
     // sudo resets the environment, so the variables are set inside it with env.
     await this.commandRunner.run(
@@ -226,7 +230,7 @@ export class Cache {
         scriptPath,
         INSTALL_SCRIPT_ACTIONS[scriptType],
       ],
-      { timeoutMs: NO_TIMEOUT_MS },
+      { timeoutMs: NO_TIMEOUT_MS }
     );
     this.logger.info(`Ran ${scriptType} script for ${packageName.name}`);
   }
@@ -245,7 +249,7 @@ export class Cache {
     key: CacheKey,
     executeInstallScripts: boolean,
     packageManager: PackageManager,
-    skipSteps: readonly SkippableStep[] = [],
+    skipSteps: readonly SkippableStep[] = []
   ): Promise<Manifest | undefined> {
     const cacheHit = await ghcache.restoreCache([this.path], key.hash);
 
@@ -262,7 +266,7 @@ export class Cache {
       this.logger.error(
         `${prefixMessage}, skipping cache restore.\n` +
           `This may indicate a cache corruption or an unexpected cache hit for a different package set.\n` +
-          `Cache directory contents:\n${contents}`,
+          `Cache directory contents:\n${contents}`
       );
     };
 
@@ -341,7 +345,7 @@ export class Cache {
     manifest: Manifest,
     extracted: boolean,
     packageManager: PackageManager,
-    skipSteps: readonly SkippableStep[],
+    skipSteps: readonly SkippableStep[]
   ): Promise<void> {
     const alternatives = manifest.entries.flatMap((entry) => entry.alternatives);
     const skipAlternatives = skipSteps.includes("alternatives");
@@ -372,16 +376,17 @@ export class Cache {
   private async registerAlternatives(
     alternatives: readonly Alternative[],
     packageManager: PackageManager,
-    skip: boolean,
+    skip: boolean
   ): Promise<void> {
     if (skip) {
       this.logger.info(
         `Skipped alternatives because of unsafe_skip, so ${alternatives.length} restored without their links ` +
           `(e.g. ${alternatives[0]?.link}). Commands or libraries may be missing.`,
-        { notice: true },
+        { notice: true }
       );
       return;
     }
+
     this.logger.info(`Registering ${alternatives.length} alternatives...`);
     await this.createLinkDirectories(alternatives);
     await packageManager.installAlternatives(alternatives);
@@ -400,6 +405,7 @@ export class Cache {
     if (archivePaths.length === 0) {
       return;
     }
+
     await this.commandRunner.run("sudo", ["sh", "-c", EXTRACT_ARCHIVES_SCRIPT, "sh", ...archivePaths], {
       timeoutMs: NO_TIMEOUT_MS,
       // The command line names every archive.
@@ -416,19 +422,21 @@ export class Cache {
         .catch(() => false)
     ) {
       this.logger.warn(
-        `Archive already exists for package ${manifestEntry.packageName.serialize()} at ${archivePath}, skipping creation.`,
+        `Archive already exists for package ${manifestEntry.packageName.serialize()} at ${archivePath}, skipping creation.`
       );
       return;
     }
+
     if (manifestEntry.filepaths.length === 0) {
       // tar can't create an empty archive, and restore skips these entries.
       this.logger.info(
-        `No files to archive for package ${manifestEntry.packageName.serialize()}, skipping creation.`,
+        `No files to archive for package ${manifestEntry.packageName.serialize()}, skipping creation.`
       );
       return;
     }
+
     this.logger.info(
-      `Archiving package ${manifestEntry.packageName.serialize()} with ${manifestEntry.filepaths.length} files...`,
+      `Archiving package ${manifestEntry.packageName.serialize()} with ${manifestEntry.filepaths.length} files...`
     );
     // Packages can install root-only files (e.g. /etc/default/cacerts from
     // ca-certificates-java), so system tar runs under sudo. The file list is
@@ -446,7 +454,7 @@ export class Cache {
         "--files-from=-",
       ],
       // One of these per package, so only "Archiving package" above is worth the job log.
-      { input: manifestEntry.filepaths.join("\0"), timeoutMs: NO_TIMEOUT_MS, logLevel: "debug" },
+      { input: manifestEntry.filepaths.join("\0"), timeoutMs: NO_TIMEOUT_MS, logLevel: "debug" }
     );
     // Hand the archive back to the runner user so the cache save can manage it.
     await this.commandRunner.run(
@@ -454,16 +462,16 @@ export class Cache {
       ["chown", `${os.userInfo().uid}:${os.userInfo().gid}`, archivePath],
       {
         logLevel: "debug",
-      },
+      }
     );
     this.logger.debug(
-      `Archive created for package ${manifestEntry.packageName.serialize()} at ${archivePath}`,
+      `Archive created for package ${manifestEntry.packageName.serialize()} at ${archivePath}`
     );
   }
 
   private async writeManifest(manifest: Manifest): Promise<void> {
     this.logger.info(
-      `Writing manifest ${MANIFEST_FILENAME} with ${manifest.entries.length} entries to ${this.path}`,
+      `Writing manifest ${MANIFEST_FILENAME} with ${manifest.entries.length} entries to ${this.path}`
     );
     await fs.mkdir(this.path, { recursive: true });
     await manifest.writeToFile(path.join(this.path, MANIFEST_FILENAME));
@@ -481,6 +489,7 @@ export class Cache {
     if (!ghcache.isFeatureAvailable()) {
       throw new Error("GitHub Actions cache service is not available in this environment");
     }
+
     await fs.mkdir(this.path, { recursive: true });
 
     this.logger.info(`Writing cache key ${key.hash} to ${path.join(this.path, CACHE_KEY_FILENAME)}...`);
@@ -501,6 +510,7 @@ export class Cache {
       if (cacheId === undefined) {
         throw new Error("Cache save failed: no cache action ID returned.");
       }
+
       this.logger.info(`Saved cache with cache action ID: ${cacheId}`);
       return cacheId;
     } catch (error) {
@@ -508,7 +518,7 @@ export class Cache {
         error instanceof Error
           ? `Failed to save cache: ${error.message}`
           : `Failed to save cache: ${String(error)}`,
-        { cause: error },
+        { cause: error }
       );
     }
   }

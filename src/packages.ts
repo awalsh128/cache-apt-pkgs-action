@@ -19,7 +19,7 @@ export const MULTIARCH_NAMES: Partial<Record<NodeJS.Architecture, string>> = {
 export async function buildFileList(
   packageName: PackageName,
   packageManager: PackageManager,
-  root: string = "/",
+  root: string = "/"
 ): Promise<string[]> {
   // Converts absolute paths to tar-relative paths.
   const tarRelativePath = (filePath: string) => (filePath.startsWith("/") ? filePath.slice(1) : filePath);
@@ -41,6 +41,7 @@ export async function buildFileList(
   if (preinst) {
     files.push(tarRelativePath(preinst));
   }
+
   if (postinst) {
     files.push(tarRelativePath(postinst));
   }
@@ -74,6 +75,7 @@ export function createPathCanonicalizer(root: string): (filePath: string) => str
       if (code === "ENOENT" || code === "ENOTDIR") {
         return dir;
       }
+
       throw error;
     }
   };
@@ -86,6 +88,7 @@ export function createPathCanonicalizer(root: string): (filePath: string) => str
       resolvedDir = resolveDir(dir);
       resolvedDirs.set(dir, resolvedDir);
     }
+
     return path.posix.join(resolvedDir, path.basename(relative));
   };
 }
@@ -107,12 +110,13 @@ export function createPathCanonicalizer(root: string): (filePath: string) => str
 export function ownedAlternatives(
   files: readonly string[],
   alternatives: readonly Alternative[],
-  root: string = "/",
+  root: string = "/"
 ): Alternative[] {
   // Most packages register nothing, so skip resolving thousands of file paths for them.
   if (alternatives.length === 0) {
     return [];
   }
+
   const canonicalize = createPathCanonicalizer(root);
   const owned = new Set(files.map(canonicalize));
   return alternatives.filter((alternative) => owned.has(canonicalize(alternative.path)));
@@ -129,7 +133,7 @@ export function ownedAlternatives(
 export async function findInstallScript(
   packageName: PackageName,
   extension: "preinst" | "postinst",
-  root: string,
+  root: string
 ): Promise<string | undefined> {
   const scriptsDir = path.join(root, "var", "lib", "dpkg", "info");
   if (!fs.existsSync(scriptsDir)) {

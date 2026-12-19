@@ -89,7 +89,7 @@ describe("packages", () => {
 
       const result = await findInstallScript(createPackageName(name), "postinst", root);
       expect(result).toBe(path.join(scriptsDir, scriptFilename));
-    },
+    }
   );
 
   it("findInstallScript name with dot does not match a similarly named package", async () => {

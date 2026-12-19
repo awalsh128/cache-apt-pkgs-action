@@ -16,7 +16,7 @@ describe("manifest", () => {
       [new ManifestEntry(createPackageName("curl", "8.1.0", "amd64"), ["/b", "/a"])],
       cacheKey,
       MANIFEST_INPUTS,
-      MANIFEST_OUTPUTS,
+      MANIFEST_OUTPUTS
     );
 
     const parsed = Manifest.fromJSON(JSON.parse(JSON.stringify(manifest)));
@@ -36,7 +36,7 @@ describe("manifest", () => {
       [new ManifestEntry(createPackageName("curl", "8.1.0", "amd64"), ["usr/bin/curl"])],
       cacheKey,
       MANIFEST_INPUTS,
-      MANIFEST_OUTPUTS,
+      MANIFEST_OUTPUTS
     );
 
     await manifest.writeToFile(filePath);
