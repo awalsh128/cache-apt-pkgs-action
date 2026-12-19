@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { findDocDrift } from "../scripts/ops/check_doc_drift.mts";
+import { findDocDrift } from "../../scripts/ops/check_doc_drift.mts";
 
 const MATCHING_REPO = {
   "package.json": JSON.stringify({ scripts: { lint: "eslint" } }),

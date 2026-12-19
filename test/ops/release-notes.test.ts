@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creditPullRequestAuthors } from "../release.config.ts";
+import { creditPullRequestAuthors } from "../../release.config.ts";
 
 const SUBJECT_LINE =
   "* **cache:** fix a thing [#285](https://github.com/o/r/issues/285) ([abc1234](https://github.com/o/r/commit/abc1234))";

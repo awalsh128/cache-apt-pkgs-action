@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-const SCRIPT = path.resolve(import.meta.dirname, "../scripts/ops/attach_release_tags.sh");
+const SCRIPT = path.resolve(import.meta.dirname, "../../scripts/ops/attach_release_tags.sh");
 const RELEASE_SUBJECT = "chore(release): 2.0.0-rc.1 [skip ci]";
 const IDENTITY = {
   GIT_AUTHOR_NAME: "test",

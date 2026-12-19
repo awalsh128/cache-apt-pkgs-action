@@ -38,16 +38,6 @@ describe("cache", () => {
       expect(key.hash).toBe(HASH);
     });
 
-    it("creates a cache key with the expected hash", () => {
-      const key = new CacheKey(
-        CACHE_VER,
-        FORCE_UPDATE_INCREMENT,
-        ARCH,
-        ActionPackageNames.fromInput(SERIALIZED_INPUT_PACKAGE_NAMES),
-      );
-      expect(key.hash).toBe(HASH);
-    });
-
     it("JSON roundtrips cache keys", () => {
       const key = new CacheKey(
         CACHE_VER,
@@ -68,50 +58,4 @@ describe("cache", () => {
       );
     });
   });
-
-  // it("rejects invalid serialized cache keys", () => {
-  //   expect(() => CacheKey.fromJSON("invalid")).toThrow(
-  //     /Invalid serialized cache key/,
-  //   );
-  // });
-
-  // it("builds cache paths under the current home directory", () => {
-  //   const cache = new Cache({
-  //     run: vi.fn(),
-  //   } as never);
-
-  //   expect(cache.path).toBe(path.join(os.homedir(), "custom-cache"));
-  // });
-
-  // it("hashes cache keys without appending the default x86_64 architecture", async () => {
-  //   const commandRunner = {
-  //     run: vi.fn().mockResolvedValue({ stdout: "x86_64\n" }),
-  //   };
-  //   const cache = new Cache("cache-apt-pkgs", commandRunner as never);
-
-  //   const expectedHash = crypto
-  //     .createHash("md5")
-  //     .update("curl=1 git=2 @ 'v1' 4")
-  //     .digest("hex");
-
-  //   await expect(cache.getKey(["curl=1", "git=2"], "v1")).resolves.toBe(
-  //     `cache-apt-pkgs_${expectedHash}`,
-  //   );
-  // });
-
-  // it("hashes cache keys with non-default architectures", async () => {
-  //   const commandRunner = {
-  //     run: vi.fn().mockResolvedValue({ stdout: "arm64\n" }),
-  //   };
-  //   const cache = new Cache("cache-apt-pkgs", commandRunner as never);
-
-  //   const expectedHash = crypto
-  //     .createHash("md5")
-  //     .update("curl=1 git=2 @ 'v1' 4 arm64")
-  //     .digest("hex");
-
-  //   await expect(cache.key(["curl=1", "git=2"], "v1")).resolves.toBe(
-  //     `cache-apt-pkgs_${expectedHash}`,
-  //   );
-  // });
 });
