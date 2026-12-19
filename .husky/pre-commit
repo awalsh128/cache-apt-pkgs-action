@@ -1,2 +1,2 @@
-# Formats staged files with Prettier (see .lintstagedrc.json).
+# Formats and lints staged files (see "lint-staged" in package.json).
 npx lint-staged
