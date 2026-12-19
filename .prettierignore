@@ -1,3 +1,5 @@
 # Files Prettier must not rewrite that .gitignore does not already cover.
 .vscode/
 package-lock.json
+# Vendored copy of scripts-common; update it with its own update.sh, not by hand.
+scripts/lib/scripts-common/

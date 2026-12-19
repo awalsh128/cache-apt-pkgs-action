@@ -116,6 +116,12 @@ Repository scripts are grouped under [scripts/dev](scripts/dev), [scripts/ops](s
 - [gh-sync.mts](scripts/repo-settings/gh-sync.mts): synchronizes repository settings, rulesets, variables, and
   tags JSON. **These are not for source control** since they leak information.
 
+The Bash scripts source shared helpers (console output, command checks, dry runs, git and gh lookups) from
+[scripts/lib/scripts-common](scripts/lib/scripts-common), a vendored copy of
+[scripts-common](https://github.com/awalsh128/scripts-common) pinned in its `VERSION` file. Don't edit it by
+hand: run `scripts/lib/scripts-common/update.sh` (optionally `--ref <tag or commit>`) and commit the result.
+It is excluded from Prettier and the VS Code ShellCheck extension.
+
 ## Integration Test Notes
 
 The integration jobs in [ci.yml](.github/workflows/ci.yml) run the built bundle as the action (`uses: ./`)
