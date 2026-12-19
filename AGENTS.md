@@ -138,9 +138,10 @@ You are an expert developer focused on TypeScript, Bash, DevOps, Git, and GitHub
 ## Quick Commands
 
 ```bash
-npx eslint src test scripts --ext .ts,.mts
-npx tsc -p tsconfig.json --noEmit
-npx tsc -p tsconfig.scripts.json --noEmit
-npx vitest run
+npm run lint
+npm run format:check
+npm run typecheck
+npm test
+npm run build
 npm run check:pr -- --base-ref staging-2 --head-ref feature/example
 ```

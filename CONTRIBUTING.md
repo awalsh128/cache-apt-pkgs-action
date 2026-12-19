@@ -11,8 +11,14 @@ pinned in [.node_ver](.node_ver) (used by the workflows through `node-version-fi
 
 To authenticate with GitHub (and set up git to use those credentials) run `npm run gh:auth`.
 
-```sh
+Run the local checks before pushing; CI runs the same ones:
 
+```sh
+npm run lint
+npm run format:check
+npm run typecheck
+npm test
+npm run build
 ```
 
 ## Workflow Concerns
