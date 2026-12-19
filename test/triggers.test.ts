@@ -20,6 +20,22 @@ const GIO_COMMAND = [GIO_PROGRAM, GIO_MODULES_DIR];
 
 const SCHEMA_FILE = `${SCHEMAS_DIR}/org.example.gschema.xml`;
 
+const TEX_STYLE_FILE = "/usr/share/texlive/texmf-dist/tex/latex/a/a.sty";
+const TEX_FONT_MAP_FILE = "/var/lib/tex-common/fontmap-cfg/texlive/a.cfg";
+const TEX_FORMAT_FILE = "/var/lib/tex-common/fmtutil-cnf/texlive/a.cnf";
+const TEX_HYPHEN_FILE = "/var/lib/tex-common/hyphen-cfg/a.cnf";
+
+const UPDATE_TEXMF = ["/usr/sbin/update-texmf"];
+const UPDATE_UPDMAP = ["/usr/sbin/update-updmap", "--quiet"];
+const UPDATE_FMTUTIL = ["/usr/sbin/update-fmtutil", "--quiet"];
+const UPDATE_LANGUAGE = ["/bin/sh", "-c", expect.stringContaining("update-language")];
+const MKTEXLSR = ["/usr/bin/mktexlsr"];
+const UPDMAP = ["/usr/bin/updmap-sys", "--nohash"];
+const FMTUTIL = expect.arrayContaining(["/usr/bin/fmtutil-sys", "--all"]);
+
+const FONT_MAP_COMMANDS = [UPDATE_TEXMF, UPDATE_UPDMAP, MKTEXLSR, UPDMAP, MKTEXLSR];
+const FORMAT_COMMANDS = [UPDATE_TEXMF, UPDATE_FMTUTIL, UPDATE_LANGUAGE, MKTEXLSR, FMTUTIL];
+
 describe("Triggers", () => {
   let root: string;
 
@@ -30,6 +46,15 @@ describe("Triggers", () => {
     // A restore has extracted the watched directories by the time the triggers run.
     fs.mkdirSync(path.join(root, GIO_MODULES_DIR), { recursive: true });
     [SCHEMAS_PROGRAM, PIXBUF_PROGRAM, GIO_PROGRAM].forEach(writeProgram);
+    [
+      UPDATE_TEXMF,
+      UPDATE_UPDMAP,
+      UPDATE_FMTUTIL,
+      ["/bin/sh"],
+      MKTEXLSR,
+      UPDMAP,
+      ["/usr/bin/fmtutil-sys"],
+    ].forEach(([program]) => writeProgram(program!));
   });
 
   afterEach(() => {
@@ -91,6 +116,22 @@ describe("Triggers", () => {
     const { commands } = await runTriggers(restoredPaths);
 
     expect(commands).toEqual([]);
+  });
+
+  it.each([
+    ["only a TeX file", [TEX_STYLE_FILE], [UPDATE_TEXMF, MKTEXLSR]],
+    ["a TeX font map list", [TEX_FONT_MAP_FILE], FONT_MAP_COMMANDS],
+    ["a TeX format list", [TEX_FORMAT_FILE], FORMAT_COMMANDS],
+    ["a TeX hyphenation list", [TEX_HYPHEN_FILE], FORMAT_COMMANDS],
+    [
+      "TeX font map and format lists",
+      [TEX_FONT_MAP_FILE, TEX_FORMAT_FILE],
+      [UPDATE_TEXMF, UPDATE_UPDMAP, UPDATE_FMTUTIL, UPDATE_LANGUAGE, MKTEXLSR, UPDMAP, MKTEXLSR, FMTUTIL],
+    ],
+  ])("runAfterRestore with %s runs the TeX commands it needs", async (_case, restoredPaths, expected) => {
+    const { commands } = await runTriggers(restoredPaths);
+
+    expect(commands).toEqual(expected);
   });
 
   it("runAfterRestore with several watched files runs each needed command once", async () => {

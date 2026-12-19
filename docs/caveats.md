@@ -16,6 +16,8 @@ The action caches a package as a set of files. Some packages need more than that
     directories (e.g. `/usr/lib/x86_64-linux-gnu`) are usually found without it, so most restores skip it.
   - It compiles restored GSettings schemas and rebuilds the GDK pixbuf loader and GIO module caches, which GTK
     and GNOME programs read.
+  - It rebuilds the TeX file lists, font maps and formats, without which LaTeX stops with "I can't find the
+    format file".
   - [`unsafe_skip`](../README.md#unsafe-skip) turns any of them off to save time, and can break the restored
     packages.
 - The Debian package database is not updated, so `dpkg -s` reports a restored package as not installed. Other

@@ -31,6 +31,66 @@ export interface Trigger {
   readonly consequence: string;
 }
 
+/**
+ * Where TeX packages list their font maps, formats and hyphenation patterns. dpkg watches no files there: the
+ * packages' `postinst` scripts fire named triggers instead, so their presence stands in for those scripts.
+ */
+const TEX_CONFIG_DIR = "var/lib/tex-common";
+
+/**
+ * Writes `language.dat` and the other hyphenation tables the format builds read.
+ *
+ * `update-language` does nothing unless dpkg lists `texlive-base` as installed, which a restore never does, so
+ * it gets a throwaway status file that does. Packages don't ship the output directory's empty parents.
+ */
+const UPDATE_TEX_LANGUAGE_SCRIPT = `set -eu
+[ -x /usr/sbin/update-language ] || exit 0
+admindir=$(mktemp -d)
+trap 'rm -rf "$admindir"' EXIT
+printf '%s\\n' 'Package: texlive-base' 'Status: install ok installed' 'Architecture: all' 'Version: 1' \\
+  'Maintainer: none <none@localhost>' 'Description: none' > "$admindir/status"
+mkdir -p /var/lib/texmf/tex/generic/config
+DPKG_ADMINDIR="$admindir" /usr/sbin/update-language --quiet`;
+
+/**
+ * What `tex-common` runs for the restored files: always the file lists, plus the font maps and the formats when
+ * a package that has them was restored.
+ *
+ * @param files Restored files under the TeX directories, root-relative.
+ */
+function texCommands(files: readonly string[]): TriggerCommand[] {
+  const maps = files.some((file) => file.startsWith(`${TEX_CONFIG_DIR}/fontmap-cfg/`));
+  const formats = files.some(
+    (file) =>
+      file.startsWith(`${TEX_CONFIG_DIR}/fmtutil-cnf/`) || file.startsWith(`${TEX_CONFIG_DIR}/hyphen-cfg/`),
+  );
+  const listFiles: TriggerCommand = ["/usr/bin/mktexlsr"];
+  return [
+    ["/usr/sbin/update-texmf"],
+    ...(maps ? [["/usr/sbin/update-updmap", "--quiet"] as const] : []),
+    ...(formats
+      ? [
+          ["/usr/sbin/update-fmtutil", "--quiet"] as const,
+          ["/bin/sh", "-c", UPDATE_TEX_LANGUAGE_SCRIPT] as const,
+        ]
+      : []),
+    listFiles,
+    // updmap writes new files, which have to be listed before the formats look for them.
+    ...(maps ? [["/usr/bin/updmap-sys", "--nohash"] as const, listFiles] : []),
+    ...(formats
+      ? [
+          [
+            "/usr/bin/fmtutil-sys",
+            "--all",
+            "--strict",
+            // Not built on every architecture.
+            "--no-error-if-no-engine=luajittex,mfluajit,luajithbtex",
+          ] as const,
+        ]
+      : []),
+  ];
+}
+
 /** Every trigger a restore knows, in the order it runs them. */
 export const TRIGGERS = [
   {
@@ -60,6 +120,12 @@ export const TRIGGERS = [
     ],
     // GLib still loads a module its cache doesn't list, only sooner than it has to.
     consequence: "Programs still load restored GIO modules, but may start more slowly.",
+  },
+  {
+    name: "tex",
+    watchedDirs: () => ["/usr/share/texmf", "/usr/share/texlive/texmf-dist", `/${TEX_CONFIG_DIR}`],
+    commands: (_multiarch, files) => texCommands(files),
+    consequence: 'TeX may not find restored files, or fail with "I can\'t find the format file".',
   },
 ] as const satisfies readonly Trigger[];
 
@@ -115,7 +181,7 @@ export class Triggers {
 
   private async findNeeded(restoredPaths: readonly string[]): Promise<NeededTrigger[]> {
     const multiarch = MULTIARCH_NAMES[this.arch];
-    // Every trigger's program is in a multiarch directory, so there is none to run without its name.
+    // GitHub has no runner without a multiarch name, so nothing runs on one.
     if (!multiarch) {
       return [];
     }
