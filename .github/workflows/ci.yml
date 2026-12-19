@@ -631,7 +631,7 @@ jobs:
       - *checkout_actions
       - uses: ./.github/actions/integration-setup
       - uses: ./
-        with:
+        with: &ldconfig_inputs
           packages: libfakeroot
           version: ${{ github.run_id }}-${{ github.run_attempt }}-ldconfig
           debug: ${{ env.DEBUG }}
@@ -659,10 +659,7 @@ jobs:
       - name: Execute
         id: execute
         uses: ./
-        with:
-          packages: libfakeroot
-          version: ${{ github.run_id }}-${{ github.run_attempt }}-ldconfig
-          debug: ${{ env.DEBUG }}
+        with: *ldconfig_inputs
       - *verify_cache_hit
       - name: Verify the loader finds the library
         run: |
