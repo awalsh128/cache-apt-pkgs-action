@@ -1,0 +1,85 @@
+name: Bug report
+description: Report a restore, cache, package, or runner issue
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Review [Non-file dependencies](https://github.com/awalsh128/cache-apt-pkgs-action/blob/main-2/docs/caveats.md)
+        before reporting a package that restores but does not work as expected.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: What happened, and what did you expect instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Minimal workflow
+      description: Include the action reference, package input, and relevant runner configuration.
+      render: yaml
+      placeholder: |
+        runs-on: ubuntu-latest
+        steps:
+          - uses: awalsh128/cache-apt-pkgs-action@v2
+            with:
+              packages: graphviz
+              debug: true
+    validations:
+      required: true
+
+  - type: input
+    id: action-version
+    attributes:
+      label: Action version
+      description: For example, v2.0.0 or an exact commit SHA.
+      placeholder: v2.0.0
+    validations:
+      required: true
+
+  - type: input
+    id: runner
+    attributes:
+      label: Runner
+      description: Hosted image and architecture, or self-hosted runner details.
+      placeholder: ubuntu-24.04, x64
+    validations:
+      required: true
+
+  - type: textarea
+    id: package-output
+    attributes:
+      label: Package and output details
+      description: Package names and versions, cache-hit result, and package-version outputs.
+      render: text
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: List the shortest sequence that reproduces the issue.
+      placeholder: |
+        1. Run the workflow once to create the cache.
+        2. Run it again.
+        3. Observe...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or artifacts
+      description: Paste relevant log lines. Remove secrets and access tokens.
+      render: text
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Include prior cache, runner image, or action version changes.
+      render: text
