@@ -22,7 +22,9 @@ runs:
       run: |
         set -euo pipefail
         sources=/etc/apt/sources.list.d/ubuntu.sources
+        # Releases before 24.04 list their sources in the older file.
+        [[ -f $sources ]] || sources=/etc/apt/sources.list
         # Fail loudly if the runner image changes its apt layout instead of silently using the stalling mirror.
         grep -q 'mirror+file:/etc/apt/apt-mirrors.txt' "$sources"
         sudo sed -i 's#mirror+file:/etc/apt/apt-mirrors.txt#http://archive.ubuntu.com/ubuntu/#' "$sources"
-        grep -h '^URIs' "$sources" | sort -u
+        grep -hE '^(URIs|deb )' "$sources" | sort -u

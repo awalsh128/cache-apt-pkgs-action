@@ -14,6 +14,11 @@ const SCHEMAS_PROGRAM = `${MULTIARCH_DIR}/glib-2.0/glib-compile-schemas`;
 const PIXBUF_PROGRAM = `${MULTIARCH_DIR}/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders`;
 const GIO_PROGRAM = `${MULTIARCH_DIR}/glib-2.0/gio-querymodules`;
 
+const SYSTEMD_BINFMT = "/usr/lib/systemd/systemd-binfmt";
+const UPDATE_BINFMTS = "/usr/sbin/update-binfmts";
+const BINFMT_REGISTER = "/proc/sys/fs/binfmt_misc/register";
+const BINFMT_CONF = "/usr/lib/binfmt.d/qemu-aarch64.conf";
+
 const SCHEMAS_COMMAND = [SCHEMAS_PROGRAM, SCHEMAS_DIR];
 const PIXBUF_COMMAND = [PIXBUF_PROGRAM, "--update-cache"];
 const GIO_COMMAND = [GIO_PROGRAM, GIO_MODULES_DIR];
@@ -45,7 +50,8 @@ describe("Triggers", () => {
     fs.symlinkSync("usr/lib", path.join(root, "lib"));
     // A restore has extracted the watched directories by the time the triggers run.
     fs.mkdirSync(path.join(root, GIO_MODULES_DIR), { recursive: true });
-    [SCHEMAS_PROGRAM, PIXBUF_PROGRAM, GIO_PROGRAM].forEach(writeProgram);
+    fs.mkdirSync(path.join(root, path.dirname(BINFMT_CONF)), { recursive: true });
+    [SCHEMAS_PROGRAM, PIXBUF_PROGRAM, GIO_PROGRAM, SYSTEMD_BINFMT, UPDATE_BINFMTS].forEach(writeProgram);
     [
       UPDATE_TEXMF,
       UPDATE_UPDMAP,
@@ -55,6 +61,8 @@ describe("Triggers", () => {
       UPDMAP,
       ["/usr/bin/fmtutil-sys"],
     ].forEach(([program]) => writeProgram(program!));
+    fs.mkdirSync(path.join(root, path.dirname(BINFMT_REGISTER)), { recursive: true });
+    fs.writeFileSync(path.join(root, BINFMT_REGISTER), "");
   });
 
   afterEach(() => {
@@ -132,6 +140,36 @@ describe("Triggers", () => {
     const { commands } = await runTriggers(restoredPaths);
 
     expect(commands).toEqual(expected);
+  });
+
+  it.each([
+    [
+      "systemd handlers",
+      [BINFMT_CONF, "/lib/binfmt.d/qemu-arm.conf"],
+      [[SYSTEMD_BINFMT, "qemu-aarch64.conf", "qemu-arm.conf"]],
+    ],
+    [
+      "binfmt-support handlers",
+      ["/usr/share/binfmts/qemu-aarch64", "/usr/share/binfmts/qemu-arm"],
+      [
+        [UPDATE_BINFMTS, "--import", "qemu-aarch64"],
+        [UPDATE_BINFMTS, "--import", "qemu-arm"],
+      ],
+    ],
+    ["a file systemd-binfmt ignores", ["/usr/lib/binfmt.d/README"], []],
+  ])("runAfterRestore with %s registers only those", async (_case, restoredPaths, expected) => {
+    const { commands } = await runTriggers(restoredPaths);
+
+    expect(commands).toEqual(expected);
+  });
+
+  it("runAfterRestore where the kernel takes no binfmt handlers registers nothing", async () => {
+    fs.rmSync(path.join(root, BINFMT_REGISTER));
+
+    const { commands, info } = await runTriggers([BINFMT_CONF]);
+
+    expect(commands).toEqual([]);
+    expect(info).not.toHaveBeenCalled();
   });
 
   it("runAfterRestore with several watched files runs each needed command once", async () => {

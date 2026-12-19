@@ -865,6 +865,61 @@ jobs:
           test -s hello.pdf
         shell: bash
 
+  binfmt_install:
+    strategy:
+      fail-fast: false
+      matrix: &binfmt_runners
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    needs: [setup-and-cache]
+    timeout-minutes: 15
+    name: "QEMU binfmt handlers, install phase (regression issue #44)."
+    steps:
+      - *checkout_actions
+      - uses: ./.github/actions/integration-setup
+      # A runner image that registers the handler itself would make both phases prove nothing.
+      - &require_no_arm64_handler
+        name: Require that the runner image can't run arm64 programs yet
+        run: |
+          set -euo pipefail
+          ls /proc/sys/fs/binfmt_misc
+          if dpkg -s qemu-user-static >/dev/null 2>&1 || [[ -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ]]; then
+            echo "::error::This runner image already has QEMU set up."
+            exit 1
+          fi
+        shell: bash
+      - uses: ./
+        with: &binfmt_inputs
+          packages: qemu-user-static
+          version: ${{ github.run_id }}-${{ github.run_attempt }}-binfmt-${{ matrix.os }}
+          debug: ${{ env.DEBUG }}
+      - &verify_arm64_runs
+        name: Verify an arm64 container runs
+        run: |
+          set -euo pipefail
+          test "$(docker run --rm --platform linux/arm64 arm64v8/alpine:3.21 uname -m)" = aarch64
+        shell: bash
+
+  # qemu-user-static's handlers only work once registered with the kernel, which extracting files doesn't do.
+  binfmt_restore:
+    strategy:
+      fail-fast: false
+      matrix: *binfmt_runners
+    runs-on: ${{ matrix.os }}
+    needs: [binfmt_install]
+    timeout-minutes: 15
+    name: "QEMU binfmt handlers, restore phase (regression issue #44)."
+    steps:
+      - *checkout_actions
+      - uses: ./.github/actions/integration-setup
+      - *require_no_arm64_handler
+      - name: Execute
+        id: execute
+        uses: ./
+        with: *binfmt_inputs
+      - *verify_cache_hit
+      - *verify_arm64_runs
+
   multi_arch_cache_key:
     runs-on: ubuntu-24.04
     needs: [setup-and-cache]
