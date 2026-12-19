@@ -11,8 +11,11 @@ The action caches a package as a set of files. Some packages need more than that
     `/usr/bin/identify`), see [#260](https://github.com/awalsh128/cache-apt-pkgs-action/issues/260). Missing
     directories for their links are created first, see
     [#336](https://github.com/awalsh128/cache-apt-pkgs-action/issues/336).
-  - It runs `ldconfig` once after extracting, so libraries in directories registered through
-    `/etc/ld.so.conf.d` are found.
+  - It runs `ldconfig` when a restored file needs it, so programs find the restored libraries. This can take
+    several seconds, so a notice on the run says why it ran and how long it took. Libraries in the system
+    directories (e.g. `/usr/lib/x86_64-linux-gnu`) are usually found without it, so most restores skip it.
+  - [`unsafe_skip`](../README.md#unsafe-skip) turns either one off to save time, and can break the restored
+    packages.
 - The Debian package database is not updated, so `dpkg -s` reports a restored package as not installed. Other
   triggers do not run either. A command or library that depends on those can be missing. I don't plan to
   change this unless it breaks something for someone. If it does for you, please comment on

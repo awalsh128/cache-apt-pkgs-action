@@ -6,6 +6,7 @@ export const MANIFEST_INPUTS: ActionInputs = {
   version: "test",
   executeInstallScripts: false,
   emptyPackagesBehavior: "error",
+  unsafeSkip: [],
   debug: false,
 };
 

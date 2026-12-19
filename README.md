@@ -73,13 +73,43 @@ runners need a runner version that supports it. GitHub-hosted runners already do
 
 ### Inputs
 
-| Name                      | Description                                                                                                                             | Required | Default |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------- |
-| `packages`                | Space delimited list of packages to install. Pin a version with APT syntax (e.g. `xdot=1.2-2`).                                         | Yes      |         |
-| `version`                 | Cache version label. Each label has its own cache, so change it to start a fresh one. It can't contain spaces.                          | No       | `""`    |
-| `execute_install_scripts` | Run each package's `preinst` and `postinst` script after a restore. See [Non-file dependencies](docs/caveats.md#non-file-dependencies). | No       | `false` |
-| `empty_packages_behavior` | What to do when `packages` is empty: `error` fails the action, `warn` logs a warning and skips, `ignore` skips quietly.                 | No       | `error` |
-| `debug`                   | Show package queries and their output in the job log, and upload the logs and manifests as an artifact. Costs a little time.            | No       | `false` |
+| Name                      | Description                                                                                                                                                               | Required | Default |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------- |
+| `packages`                | Space delimited list of packages to install. Pin a version with APT syntax (e.g. `xdot=1.2-2`).                                                                           | Yes      |         |
+| `version`                 | Cache version label. Each label has its own cache, so change it to start a fresh one. It can't contain spaces.                                                            | No       | `""`    |
+| `execute_install_scripts` | Run each package's `preinst` and `postinst` script after a restore. See [Non-file dependencies](docs/caveats.md#non-file-dependencies).                                   | No       | `false` |
+| `empty_packages_behavior` | What to do when `packages` is empty: `error` fails the action, `warn` logs a warning and skips, `ignore` skips quietly.                                                   | No       | `error` |
+| `unsafe_skip`             | Skip steps to improve performance; may break packages. The listed steps are skipped: a comma, space or newline delimited list, or `all`. See [Unsafe skip](#unsafe-skip). | No       | `""`    |
+| `debug`                   | Show package queries and their output in the job log, and upload the logs and manifests as an artifact. Costs a little time.                                              | No       | `false` |
+
+### Unsafe skip
+
+`unsafe_skip` lists steps to skip, which trades safety for speed. It is off when empty (the default): after
+extracting the files, a restore runs each step below only when the packages need it. Skipping one that was
+needed can leave libraries unloadable or commands missing, and the failure can show up in a later step. Use it
+only when a step costs you time and your workflow works without it.
+
+| Step           | What it does                                                                           | Runs when                                                                                                                                                                                                 | Typical time saved               | Risk of skipping it                                                          |
+| -------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------- |
+| `alternatives` | Registers the packages' `update-alternatives` links, and creates directories for them. | A package registered one when it was installed.                                                                                                                                                           | About 0.06 s, at most 0.3 s      | A command or library that is only a link is missing (e.g. `/usr/bin/pdftk`). |
+| `ldconfig`     | Rebuilds the shared library cache.                                                     | A restored library is in a directory that only `/etc/ld.so.conf.d` lists, shares its name with a library elsewhere, or may lack its short-name link. Also for a restored linker config or a failed check. | About 4 to 7 s, sometimes near 0 | A program can't load a library, or loads another version of it.              |
+
+```yaml
+- uses: awalsh128/cache-apt-pkgs-action@v2
+  with:
+    packages: graphviz
+    version: 1.0
+    unsafe_skip: ldconfig # skips ldconfig
+```
+
+The times are from this repository's CI on GitHub-hosted `ubuntu-24.04` runners, and they vary by runner.
+`ldconfig` had a median of 4.4 s and a maximum of 7.3 s over 28 restores that ran it, and took almost no time
+in some of them. `alternatives` had a median of 0.06 s and a maximum of 0.3 s over 30 restores that each
+registered one or two. A step saves time only when it would have run, and most restores don't need `ldconfig`.
+
+`all` skips every step in the table, so it saves the sum of them, and only extracts the files. It also covers
+steps added in later versions. An unknown name fails the action. When a skipped step was needed, a notice on
+the run says which one and why.
 
 ### Outputs
 

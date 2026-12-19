@@ -30,6 +30,10 @@ inputs:
         ignore: Proceed silently without warnings or errors
     required: false
     default: "error"
+  unsafe_skip:
+    description: "Skip steps to improve performance; may break packages. The listed steps are skipped even when the packages need them, which can leave libraries unloadable or commands missing. Comma, space or newline delimited list of alternatives and ldconfig, or all. Empty (the default) is off: each step runs when the packages need it. Approximate time saved on GitHub-hosted runners when the step would have run: ldconfig 4 to 7 s (sometimes near 0), alternatives under 0.3 s, all the sum of both. See https://github.com/awalsh128/cache-apt-pkgs-action/tree/main-2/README.md#unsafe-skip for each step."
+    required: false
+    default: ""
   debug:
     description: "Enable debugging when there are issues with action. Shows package queries and their output in the job log, and uploads the action logs and manifests as a workflow artifact, which is otherwise done only when the action fails. Minor performance penalty."
     required: false

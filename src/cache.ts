@@ -5,7 +5,9 @@ import { promises as fs } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { ActionPackageNames, findInstallScript } from "./packages.js";
+import { findLinkerCacheRebuildReason } from "./linker-cache.js";
 import { Manifest, ManifestEntry } from "./manifest.js";
+import type { SkippableStep } from "./steps.js";
 import { Alternative, CommandRunner, PackageManager, PackageName } from "ts-apt";
 
 export const CACHE_DEFAULT_DIRNAME = "cache-apt-pkgs";
@@ -70,6 +72,11 @@ function maintscriptEnv(packageName: PackageName, scriptType: InstallScriptType)
     // Empty means no version of the package was previously installed.
     "DPKG_RUNNING_VERSION=",
   ];
+}
+
+/** Returns the absolute path of every link the alternatives create, slaves included. */
+function alternativeLinks(alternatives: readonly Alternative[]): string[] {
+  return alternatives.flatMap((alternative) => [alternative, ...alternative.slaves]).map(({ link }) => link);
 }
 
 /**
@@ -207,10 +214,21 @@ export class Cache {
     this.logger.info(`Ran ${scriptType} script for ${packageName.name}`);
   }
 
+  /**
+   * Restores the cached packages, if there is a cache for the key.
+   *
+   * @param key Cache key to look up.
+   * @param executeInstallScripts Whether to run each package's maintainer scripts after extracting it.
+   * @param packageManager Registers the packages' alternatives.
+   * @param skipSteps Steps to leave out even when they are needed.
+   * @returns The manifest of the restored cache, or `undefined` on a miss or an incomplete cache.
+   * @throws Error when a restore command fails.
+   */
   async loadAndRestore(
     key: CacheKey,
     executeInstallScripts: boolean,
     packageManager: PackageManager,
+    skipSteps: readonly SkippableStep[] = [],
   ): Promise<Manifest | undefined> {
     const cacheHit = await ghcache.restoreCache([this.path], key.hash);
 
@@ -272,7 +290,7 @@ export class Cache {
       await this.extractArchives(archivePaths.map((item) => item.archivePath));
     }
 
-    await this.finishRestore(manifest, archivePaths.length > 0, packageManager);
+    await this.finishRestore(manifest, archivePaths.length > 0, packageManager, skipSteps);
 
     // Return every installed package so outputs can report dependencies too.
     return manifest;
@@ -288,41 +306,101 @@ export class Cache {
    * @param alternatives Alternatives about to be registered.
    */
   private async createLinkDirectories(alternatives: readonly Alternative[]): Promise<void> {
-    const links = alternatives.flatMap((alternative) => [alternative, ...alternative.slaves]);
-    const directories = new Set(links.map(({ link }) => path.posix.dirname(link)));
+    const directories = new Set(alternativeLinks(alternatives).map((link) => path.posix.dirname(link)));
     await this.commandRunner.run("sudo", ["mkdir", "-p", "--", ...directories], { logLevel: "debug" });
   }
 
   /**
    * Runs what dpkg's triggers and `postinst` scripts would have done, which an extract alone doesn't.
    *
-   * Alternatives go first so the linker cache that `ldconfig` rebuilds sees their links (see issue #260).
+   * Alternatives go first so a rebuild of the linker cache sees their links (see issue #260).
    *
    * @param manifest Manifest of the restored cache.
    * @param extracted Whether any archive was extracted.
    * @param packageManager Registers the alternatives.
+   * @param skipSteps Steps to leave out even when they are needed.
    */
   private async finishRestore(
     manifest: Manifest,
     extracted: boolean,
     packageManager: PackageManager,
+    skipSteps: readonly SkippableStep[],
   ): Promise<void> {
-    // Restore never runs postinst unless asked to, so register the alternatives each package created
-    // (e.g. /etc/alternatives/libblas.so.3-x86_64-linux-gnu). Registering again is safe when a postinst
-    // already did it.
     const alternatives = manifest.entries.flatMap((entry) => entry.alternatives);
+    const skipAlternatives = skipSteps.includes("alternatives");
     if (alternatives.length > 0) {
-      this.logger.info(`Registering ${alternatives.length} alternatives...`);
-      await this.createLinkDirectories(alternatives);
-      await packageManager.installAlternatives(alternatives);
+      await this.registerAlternatives(alternatives, packageManager, skipAlternatives);
     }
 
-    // Restore never fires dpkg triggers, so rebuild the linker cache for libraries in directories
-    // registered through /etc/ld.so.conf.d.
     if (extracted) {
-      this.logger.info("Updating the shared library cache...");
-      await this.commandRunner.run("sudo", ["ldconfig"]);
+      const restoredPaths = [
+        ...manifest.entries.flatMap((entry) => entry.filepaths),
+        ...(skipAlternatives ? [] : alternativeLinks(alternatives)),
+      ];
+      await this.updateLinkerCache(restoredPaths, skipSteps.includes("ldconfig"));
     }
+  }
+
+  /**
+   * Registers the alternatives each package created (e.g. /etc/alternatives/libblas.so.3-x86_64-linux-gnu),
+   * because restore never runs `postinst` unless asked to.
+   *
+   * Registering again is safe when a `postinst` already did it.
+   *
+   * @param alternatives Alternatives to register; not empty.
+   * @param packageManager Registers the alternatives.
+   * @param skip Only report what is left out.
+   */
+  private async registerAlternatives(
+    alternatives: readonly Alternative[],
+    packageManager: PackageManager,
+    skip: boolean,
+  ): Promise<void> {
+    if (skip) {
+      this.logger.info(
+        `Skipped alternatives because of unsafe_skip, so ${alternatives.length} restored without their links ` +
+          `(e.g. ${alternatives[0]?.link}). Commands or libraries may be missing.`,
+        { notice: true },
+      );
+      return;
+    }
+    this.logger.info(`Registering ${alternatives.length} alternatives...`);
+    await this.createLinkDirectories(alternatives);
+    await packageManager.installAlternatives(alternatives);
+  }
+
+  /**
+   * Runs `ldconfig`, which restore has to do because it never fires dpkg triggers, if a restored file needs it.
+   *
+   * It takes seconds on a GitHub-hosted runner, more than the rest of a typical restore.
+   *
+   * @param restoredPaths Paths of the restored files and links.
+   * @param skip Only report when it was needed.
+   */
+  private async updateLinkerCache(restoredPaths: readonly string[], skip: boolean): Promise<void> {
+    const reason = await findLinkerCacheRebuildReason(restoredPaths, this.commandRunner);
+    if (!reason) {
+      this.logger.info(
+        "Skipped ldconfig to save time: no restored library needs the shared library cache rebuilt.",
+      );
+      return;
+    }
+    if (skip) {
+      this.logger.info(
+        `Skipped ldconfig because of unsafe_skip, but the shared library cache needs a rebuild: ${reason}. ` +
+          "Programs may fail to load a restored library.",
+        { notice: true },
+      );
+      return;
+    }
+
+    const start = performance.now();
+    await this.commandRunner.run("sudo", ["ldconfig"]);
+    const seconds = ((performance.now() - start) / 1000).toFixed(1);
+    this.logger.info(
+      `Rebuilding the shared library cache (ldconfig) added ${seconds}s to this restore, because ${reason}.`,
+      { notice: true },
+    );
   }
 
   /**

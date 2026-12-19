@@ -10,6 +10,7 @@ import {
 import { Cache, CacheKey } from "./cache.js";
 import { Manifest, ManifestEntry } from "./manifest.js";
 import { ActionPackageNames, buildFileList, ownedAlternatives } from "./packages.js";
+import type { SkippableStep } from "./steps.js";
 import winston from "winston";
 
 type EmptyPackageBehavior = "error" | "warn" | "ignore";
@@ -45,6 +46,8 @@ export interface ActionInputs {
   readonly version: string;
   readonly executeInstallScripts: boolean;
   readonly emptyPackagesBehavior: EmptyPackageBehavior;
+  /** Steps to skip to save time, even when they are needed and packages break without them. */
+  readonly unsafeSkip: readonly SkippableStep[];
   readonly debug: boolean;
 }
 
@@ -145,7 +148,7 @@ export class ActionRunner {
     // apt-fast only speeds up installs, so a restore doesn't probe for it.
     const restoreManager = await createPackageManager(false, this.logger, this.logger);
     const manifest = await this.timed("Cache restore", () =>
-      this.cache.loadAndRestore(cacheKey, inputs.executeInstallScripts, restoreManager),
+      this.cache.loadAndRestore(cacheKey, inputs.executeInstallScripts, restoreManager, inputs.unsafeSkip),
     );
 
     if (manifest !== undefined) {

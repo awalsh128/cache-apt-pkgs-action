@@ -109,9 +109,11 @@ function createExecLogger(debug: boolean, filepath: string): winston.Logger {
  *
  * A debug line only gets here when debugging is on. The runner hides `core.debug` unless step debug logging
  * is on, so with just the `debug` input the line is written as a normal one.
+ *
+ * An info line logged with `{ notice: true }` becomes a notice annotation, which the run's summary page shows.
  */
 class ActionsCoreTransport extends Transport {
-  log(info: { level: string; message: unknown }, callback: () => void): void {
+  log(info: { level: string; message: unknown; notice?: boolean }, callback: () => void): void {
     const message = String(info.message);
     switch (info.level) {
       case "debug":
@@ -122,7 +124,11 @@ class ActionsCoreTransport extends Transport {
         }
         break;
       case "info":
-        core.info(message);
+        if (info.notice) {
+          core.notice(message);
+        } else {
+          core.info(message);
+        }
         break;
       case "warn":
         core.warning(message);

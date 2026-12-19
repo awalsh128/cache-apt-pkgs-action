@@ -32,6 +32,7 @@ describe("runAction", () => {
       version: PKG_VER,
       executeInstallScripts: false,
       emptyPackagesBehavior: "error",
+      unsafeSkip: [],
       debug: false,
     };
 
@@ -86,6 +87,7 @@ describe("runAction", () => {
       version: PKG_VER,
       executeInstallScripts: false,
       emptyPackagesBehavior: "error",
+      unsafeSkip: [],
       debug: false,
     };
     const cacheKey = new CacheKey(
