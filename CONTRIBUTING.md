@@ -112,13 +112,12 @@ Repository scripts are grouped under [scripts/dev](scripts/dev), [scripts/ops](s
 The integration jobs in [ci.yml](.github/workflows/ci.yml) run the built bundle as the action (`uses: ./`)
 with real APT packages. APT and dpkg behaviour is tested in ts-apt.
 
-Start a new integration job with the `*checkout_actions` and `*integration_setup` steps. The second runs
+Start a new integration job with the `*checkout_actions` step and
 [integration-setup](.github/actions/integration-setup/action.yml), which downloads the bundle and points apt
 at archive.ubuntu.com instead of the Azure mirror.
 
-ci.yml reuses repeated steps and inputs through YAML anchors. Jobs that must share a cache entry, such as an
-install and restore pair, alias one `with:` block so their inputs can't drift. GitHub Actions has no merge
-keys (`<<`), so an alias repeats the whole node.
+Use a YAML anchor in ci.yml only when it makes the file shorter. Jobs that must share a cache entry, such as
+an install and restore pair, alias one `with:` block so their inputs can't drift.
 
 ## Operational Concerns
 

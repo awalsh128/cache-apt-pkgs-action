@@ -177,8 +177,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           sparse-checkout: .github/actions
           persist-credentials: false
-      - &integration_setup
-        uses: ./.github/actions/integration-setup
+      - uses: ./.github/actions/integration-setup
       - name: Execute
         id: execute
         uses: ./
@@ -205,7 +204,7 @@ jobs:
     name: List package versions.
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - name: Execute
         id: execute
         uses: ./
@@ -230,7 +229,7 @@ jobs:
     name: Standard workflow install package and cache.
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - name: Execute
         id: execute
         uses: ./
@@ -252,7 +251,7 @@ jobs:
     name: Standard workflow packages with new version.
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - name: Execute
         id: execute
         uses: ./
@@ -268,7 +267,7 @@ jobs:
     name: Standard workflow restore cached packages.
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - name: Execute
         id: execute
         uses: ./
@@ -287,7 +286,7 @@ jobs:
     name: Standard workflow restore with packages out of order.
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - name: Execute
         id: execute
         uses: ./
@@ -303,7 +302,7 @@ jobs:
     name: Standard workflow add another package.
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - name: Execute
         id: execute
         uses: ./
@@ -319,7 +318,7 @@ jobs:
     name: Standard workflow restore added package.
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - name: Execute
         id: execute
         uses: ./
@@ -332,7 +331,7 @@ jobs:
     name: No packages passed.
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - name: Execute
         id: execute
         uses: ./
@@ -353,7 +352,7 @@ jobs:
     name: "No packages passed, warn."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - name: Execute
         id: execute
         uses: ./
@@ -375,7 +374,7 @@ jobs:
     name: "No packages passed, ignore."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - name: Execute
         id: execute
         uses: ./
@@ -390,7 +389,7 @@ jobs:
     name: Package not found.
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - name: Execute
         id: execute
         uses: ./
@@ -405,7 +404,7 @@ jobs:
     name: Version contains spaces.
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - name: Execute
         id: execute
         uses: ./
@@ -422,7 +421,7 @@ jobs:
     name: "Reinstall existing package (regression issue #36)."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - uses: ./
         with:
           # Some dependencies (libicu-dev) are already on the runner image, the rest are not.
@@ -436,7 +435,7 @@ jobs:
     name: "Install with reported package dependencies not installed (regression issue #37)."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - uses: ./
         with:
           # Python-based packages whose reported dependencies are not all installed.
@@ -450,7 +449,7 @@ jobs:
     name: Debug disabled.
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - uses: ./
         with:
           packages: xdot
@@ -463,7 +462,7 @@ jobs:
     name: "Cache Java CA certs package v2 (regression issue #72)."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - uses: ./
         with:
           packages: default-jre
@@ -477,7 +476,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       # The original report was an Intel oneAPI package whose files have spaces in their
       # paths. libopenal-data ships "/usr/share/openal/hrtf/Default HRTF.mhr" and comes
       # from the Ubuntu archive, so no third-party repo or extra installs are needed.
@@ -493,7 +492,7 @@ jobs:
     name: "Tar error with libboost-dev (regression issue #79)."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - uses: ./
         with:
           packages: libboost-dev
@@ -506,7 +505,7 @@ jobs:
     name: "Tar error with alsa-ucm-conf (regression issue #81)."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - uses: ./
         with:
           packages: alsa-ucm-conf libasound2t64
@@ -519,7 +518,7 @@ jobs:
     name: "Upload logs artifact name (regression issue #89)."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - uses: ./
         with:
           # An architecture-qualified name (colon) must not break the log artifact name.
@@ -533,7 +532,7 @@ jobs:
     name: "Stale apt repo not finding package on restore, install phase (regression issue #106)."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - uses: ./
         with: &regression_106_inputs
           packages: libtk8.6
@@ -546,7 +545,7 @@ jobs:
     name: "Stale apt repo not finding package on restore, restore phase (regression issue #106)."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - uses: ./
         with: *regression_106_inputs
 
@@ -556,7 +555,7 @@ jobs:
     name: "Cache package with update-alternatives links, install phase (regression issue #260)."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - uses: ./
         with: &regression_260_inputs
           packages: libblas3
@@ -572,7 +571,7 @@ jobs:
     name: "Cache package with update-alternatives links, restore phase (regression issue #260)."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       # If the runner image ships libblas3, the links exist before the action runs and this job proves nothing.
       - name: Require that the runner image doesn't already have the package
         run: |
@@ -683,7 +682,7 @@ jobs:
     name: "Alternative link in a directory postinst creates, install phase (regression issue #336)."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - uses: ./
         with: &regression_336_inputs
           packages: timgm6mb-soundfont
@@ -698,7 +697,7 @@ jobs:
     name: "Alternative link in a directory postinst creates, restore phase (regression issue #336)."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       # If the runner image has the directory already, this job proves nothing.
       - name: Require that the runner image doesn't already have the directory
         run: |
@@ -726,7 +725,7 @@ jobs:
     name: "Cache pdftk, provided by pdftk-java through update-alternatives, install phase (regression issue #167)."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - uses: ./
         with: &regression_167_inputs
           packages: pdftk
@@ -741,7 +740,7 @@ jobs:
     name: "Cache pdftk, provided by pdftk-java through update-alternatives, restore phase (regression issue #167)."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       # If the runner image ships pdftk-java, the link exists before the action runs and this job proves nothing.
       - name: Require that the runner image doesn't already have the package
         run: |
@@ -771,7 +770,7 @@ jobs:
     name: "Cache packages with multi-arch cache key."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - uses: ./
         with:
           packages: libfuse2
@@ -784,7 +783,7 @@ jobs:
     name: "Cache virtual package."
     steps:
       - *checkout_actions
-      - *integration_setup
+      - uses: ./.github/actions/integration-setup
       - uses: ./
         with:
           packages: libvips
