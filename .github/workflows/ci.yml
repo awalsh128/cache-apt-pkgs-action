@@ -38,12 +38,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout repository
+      - &checkout_repository
+        name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
-      - name: Setup
+      - &setup
+        name: Setup
         uses: ./.github/actions/setup
 
       # The integration jobs below run this bundle as the action (uses: ./).
@@ -68,18 +70,14 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - *checkout_repository
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           languages: javascript-typescript
 
-      - name: Setup
-        uses: ./.github/actions/setup
+      - *setup
 
       - name: Analyze
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
@@ -91,13 +89,9 @@ jobs:
       contents: read
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - *checkout_repository
 
-      - name: Setup
-        uses: ./.github/actions/setup
+      - *setup
 
       - name: ES Lint
         shell: bash
@@ -122,13 +116,9 @@ jobs:
       contents: read
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - *checkout_repository
 
-      - name: Setup
-        uses: ./.github/actions/setup
+      - *setup
 
       # Fails if ts-apt is linked locally or not pinned to a pushed commit SHA.
       - name: Check Dependency Pins
@@ -142,13 +132,9 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - *checkout_repository
 
-      - name: Setup
-        uses: ./.github/actions/setup
+      - *setup
 
       - name: Test
         shell: bash
@@ -247,7 +233,7 @@ jobs:
       - name: Execute
         id: execute
         uses: ./
-        with:
+        with: &standard_workflow_inputs
           packages: xdot rolldice
           version: ${{ github.run_id }}-${{ github.run_attempt }}-standard_workflow
           debug: ${{ env.DEBUG }}
@@ -285,10 +271,7 @@ jobs:
       - name: Execute
         id: execute
         uses: ./
-        with:
-          packages: xdot rolldice
-          version: ${{ github.run_id }}-${{ github.run_attempt }}-standard_workflow
-          debug: ${{ env.DEBUG }}
+        with: *standard_workflow_inputs
       - &verify_cache_hit
         name: Verify
         if: steps.execute.outputs.cache-hit != 'true'
@@ -323,7 +306,7 @@ jobs:
       - name: Execute
         id: execute
         uses: ./
-        with:
+        with: &add_package_inputs
           packages: xdot rolldice distro-info-data
           version: ${{ github.run_id }}-${{ github.run_attempt }}-standard_workflow
           debug: ${{ env.DEBUG }}
@@ -339,10 +322,7 @@ jobs:
       - name: Execute
         id: execute
         uses: ./
-        with:
-          packages: xdot rolldice distro-info-data
-          version: ${{ github.run_id }}-${{ github.run_attempt }}-standard_workflow
-          debug: ${{ env.DEBUG }}
+        with: *add_package_inputs
       - *verify_cache_hit
 
   no_packages:
@@ -554,7 +534,7 @@ jobs:
       - *checkout_actions
       - uses: ./.github/actions/integration-setup
       - uses: ./
-        with:
+        with: &regression_106_inputs
           packages: libtk8.6
           version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_106
           debug: ${{ env.DEBUG }}
@@ -567,10 +547,7 @@ jobs:
       - *checkout_actions
       - uses: ./.github/actions/integration-setup
       - uses: ./
-        with:
-          packages: libtk8.6
-          version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_106
-          debug: ${{ env.DEBUG }}
+        with: *regression_106_inputs
 
   regression_260_install:
     runs-on: ubuntu-24.04
@@ -580,7 +557,7 @@ jobs:
       - *checkout_actions
       - uses: ./.github/actions/integration-setup
       - uses: ./
-        with:
+        with: &regression_260_inputs
           packages: libblas3
           version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_260
           debug: ${{ env.DEBUG }}
@@ -606,10 +583,7 @@ jobs:
       - name: Execute
         id: execute
         uses: ./
-        with:
-          packages: libblas3
-          version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_260
-          debug: ${{ env.DEBUG }}
+        with: *regression_260_inputs
       - *verify_cache_hit
       - name: Verify the alternatives links were restored
         run: |
@@ -657,7 +631,7 @@ jobs:
       - *checkout_actions
       - uses: ./.github/actions/integration-setup
       - uses: ./
-        with:
+        with: &ldconfig_inputs
           packages: libfakeroot
           version: ${{ github.run_id }}-${{ github.run_attempt }}-ldconfig
           debug: ${{ env.DEBUG }}
@@ -685,10 +659,7 @@ jobs:
       - name: Execute
         id: execute
         uses: ./
-        with:
-          packages: libfakeroot
-          version: ${{ github.run_id }}-${{ github.run_attempt }}-ldconfig
-          debug: ${{ env.DEBUG }}
+        with: *ldconfig_inputs
       - *verify_cache_hit
       - name: Verify the loader finds the library
         run: |
@@ -710,7 +681,7 @@ jobs:
       - *checkout_actions
       - uses: ./.github/actions/integration-setup
       - uses: ./
-        with:
+        with: &regression_336_inputs
           packages: timgm6mb-soundfont
           version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_336
           debug: ${{ env.DEBUG }}
@@ -735,10 +706,7 @@ jobs:
       - name: Execute
         id: execute
         uses: ./
-        with:
-          packages: timgm6mb-soundfont
-          version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_336
-          debug: ${{ env.DEBUG }}
+        with: *regression_336_inputs
       - *verify_cache_hit
       - name: Verify the alternatives links were restored
         run: |
@@ -756,7 +724,7 @@ jobs:
       - *checkout_actions
       - uses: ./.github/actions/integration-setup
       - uses: ./
-        with:
+        with: &regression_167_inputs
           packages: pdftk
           version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_167
           debug: ${{ env.DEBUG }}
@@ -781,10 +749,7 @@ jobs:
       - name: Execute
         id: execute
         uses: ./
-        with:
-          packages: pdftk
-          version: ${{ github.run_id }}-${{ github.run_attempt }}-regression_167
-          debug: ${{ env.DEBUG }}
+        with: *regression_167_inputs
       - *verify_cache_hit
       - name: Verify pdftk is on the PATH
         run: |

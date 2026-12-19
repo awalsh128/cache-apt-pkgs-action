@@ -122,6 +122,9 @@ Start a new integration job with the `*checkout_actions` step and
 [integration-setup](.github/actions/integration-setup/action.yml), which downloads the bundle and points apt
 at archive.ubuntu.com instead of the Azure mirror.
 
+Use a YAML anchor in ci.yml only when it makes the file shorter. Jobs that must share a cache entry, such as
+an install and restore pair, alias one `with:` block so their inputs can't drift.
+
 ## Operational Concerns
 
 - Node.js baseline is managed in [package.json](package.json) engines.
