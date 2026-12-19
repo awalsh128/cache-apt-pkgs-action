@@ -2,6 +2,13 @@ import * as fs from "fs";
 import path from "path";
 import { createPackageName, type Alternative, type PackageName, type PackageManager } from "ts-apt";
 
+/** Debian multiarch directory name for each Node.js architecture a runner can have. */
+export const MULTIARCH_NAMES: Partial<Record<NodeJS.Architecture, string>> = {
+  arm: "arm-linux-gnueabihf",
+  arm64: "aarch64-linux-gnu",
+  x64: "x86_64-linux-gnu",
+};
+
 /**
  * Collects installed file and lifecycle script paths for archive creation.
  *

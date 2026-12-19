@@ -7,6 +7,7 @@ import { DefaultCommandRunner } from "ts-apt";
 import { Cache, CACHE_DEFAULT_DIRNAME } from "./cache.js";
 import { Instruments } from "./instrumentation.js";
 import { LinkerCache } from "./linker-cache.js";
+import { Triggers } from "./triggers.js";
 import { parseEmptyPackagesBehavior, parseSkipSteps, type ActionInputs } from "./inputs.js";
 
 /**
@@ -59,11 +60,12 @@ async function main(): Promise<void> {
     ensureBundledScriptsExecutable();
     const commandRunner = new DefaultCommandRunner(instruments.execLogger, instruments.execLogger);
     const linkerCache = new LinkerCache(commandRunner, instruments.appLogger);
+    const triggers = new Triggers(commandRunner, instruments.appLogger);
 
     const outputs = await runAction(
       inputs,
       commandRunner,
-      new Cache(commandRunner, instruments.appLogger, instruments.cacheDir, linkerCache),
+      new Cache(commandRunner, instruments.appLogger, instruments.cacheDir, linkerCache, triggers),
       instruments.appLogger,
     );
 

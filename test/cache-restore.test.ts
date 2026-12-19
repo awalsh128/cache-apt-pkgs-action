@@ -13,6 +13,7 @@ import winston from "winston";
 
 import { Cache, CacheKey, CACHE_DEFAULT_DIRNAME, MANIFEST_FILENAME } from "../src/cache.js";
 import type { LinkerCache } from "../src/linker-cache.js";
+import type { Triggers } from "../src/triggers.js";
 import { Manifest, ManifestEntry } from "../src/manifest.js";
 import { ActionPackageNames, findInstallScript } from "../src/packages.js";
 import { SKIPPABLE_STEPS } from "../src/inputs.js";
@@ -56,6 +57,8 @@ const INSTALL_ORDER = [
 const METAPACKAGE = createPackageName("meta", "1.0");
 /** Event {@link fakeLinkerCache} records for each update. */
 const LINKER_CACHE_EVENT = "linker cache";
+/** Event {@link fakeTriggers} records for each run. */
+const TRIGGERS_EVENT = "triggers";
 const KEY = new CacheKey("v1", "1", "x86_64", ActionPackageNames.fromInput(REQUESTED_PACKAGE.serialize()));
 
 const archivePath = (packageName: PackageName) => path.join(CACHE_DIR, packageName.serialize() + ".tar");
@@ -148,6 +151,15 @@ function packageManager(calls?: TarCalls): PackageManager {
   } as never;
 }
 
+/** Triggers that run nothing, since the real ones read the machine's files. */
+function fakeTriggers(calls?: TarCalls) {
+  return {
+    runAfterRestore: vi.fn<Triggers["runAfterRestore"]>(async () => {
+      calls?.events?.push(TRIGGERS_EVENT);
+    }),
+  };
+}
+
 /** Linker cache whose updates are recorded in `calls`, since the real one reads the machine's linker config. */
 function fakeLinkerCache(calls?: TarCalls) {
   return {
@@ -161,8 +173,10 @@ function createCache(
   calls: TarCalls = { created: [], extracted: [] },
   logger = winston.createLogger({ silent: true }),
   linkerCache = fakeLinkerCache(calls),
+  triggers = fakeTriggers(calls),
 ): Cache {
-  return new Cache({ run: recordTar(calls) } as never, logger, CACHE_DEFAULT_DIRNAME, linkerCache);
+  const commandRunner = { run: recordTar(calls) } as never;
+  return new Cache(commandRunner, logger, CACHE_DEFAULT_DIRNAME, linkerCache, triggers);
 }
 
 describe("Cache", () => {
@@ -211,7 +225,7 @@ describe("Cache", () => {
   });
 
   it.each([false, true])(
-    "loadAndRestore with install scripts %s updates the linker cache once after the last archive",
+    "loadAndRestore with install scripts %s updates the linker cache, then runs the triggers, once after the last archive",
     async (executeInstallScripts) => {
       await writeCache();
       const calls: TarCalls = { created: [], extracted: [], events: [] };
@@ -219,7 +233,7 @@ describe("Cache", () => {
       await createCache(calls).loadAndRestore(KEY, executeInstallScripts, packageManager(calls));
 
       expect(calls.events?.filter((event) => event === LINKER_CACHE_EVENT)).toHaveLength(1);
-      expect(calls.events?.at(-1)).toBe(LINKER_CACHE_EVENT);
+      expect(calls.events?.slice(-2)).toEqual([LINKER_CACHE_EVENT, TRIGGERS_EVENT]);
     },
   );
 
@@ -243,6 +257,22 @@ describe("Cache", () => {
       expect(linkerCache.updateAfterRestore).toHaveBeenCalledWith(INSTALL_ORDER.flatMap(filesOf), skip);
     },
   );
+
+  it("loadAndRestore cache hit passes the restored files and skipped steps to the triggers", async () => {
+    await writeCache();
+    const triggers = fakeTriggers();
+
+    await createCache(undefined, undefined, undefined, triggers).loadAndRestore(
+      KEY,
+      false,
+      packageManager(),
+      ["gio-querymodules"],
+    );
+
+    expect(triggers.runAfterRestore).toHaveBeenCalledWith(INSTALL_ORDER.flatMap(filesOf), [
+      "gio-querymodules",
+    ]);
+  });
 
   it("loadAndRestore skipped steps not needed logs no notice", async () => {
     await writeCache();
@@ -290,6 +320,7 @@ describe("Cache", () => {
           "mkdir",
           "alternatives",
           LINKER_CACHE_EVENT,
+          TRIGGERS_EVENT,
         ]);
       },
     );
@@ -412,6 +443,7 @@ describe("Cache", () => {
       winston.createLogger({ silent: true }),
       CACHE_DEFAULT_DIRNAME,
       fakeLinkerCache(),
+      fakeTriggers(),
     );
 
     await cache.archiveAndSave(MANIFEST);
@@ -492,7 +524,13 @@ describe("Cache", () => {
   it("loadAndRestore cache hit without cache directory logs it as unreadable and returns undefined", async () => {
     const logger = winston.createLogger({ silent: true });
     const errorSpy = vi.spyOn(logger, "error");
-    const cache = new Cache({ run: vi.fn() } as never, logger, CACHE_DEFAULT_DIRNAME, fakeLinkerCache());
+    const cache = new Cache(
+      { run: vi.fn() } as never,
+      logger,
+      CACHE_DEFAULT_DIRNAME,
+      fakeLinkerCache(),
+      fakeTriggers(),
+    );
 
     const manifest = await cache.loadAndRestore(KEY, false, packageManager());
 

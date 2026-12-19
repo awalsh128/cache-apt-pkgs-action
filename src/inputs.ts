@@ -1,5 +1,11 @@
+import { TRIGGERS } from "./triggers.js";
+
 /** Steps the `unsafe_skip` input can turn off. */
-export const SKIPPABLE_STEPS = ["alternatives", "ldconfig"] as const;
+export const SKIPPABLE_STEPS = [
+  "alternatives",
+  "ldconfig",
+  ...TRIGGERS.map((trigger) => trigger.name),
+] as const;
 
 /** Name of a step the `unsafe_skip` input can turn off. */
 export type SkippableStep = (typeof SKIPPABLE_STEPS)[number];
