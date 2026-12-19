@@ -8,5 +8,6 @@
   "editor.formatOnSave": true,
   "editor.rulers": [110],
   "eslint.useFlatConfig": true,
-  "eslint.validate": ["javascript", "typescript"]
+  "eslint.validate": ["javascript", "typescript"],
+  "shellcheck.ignorePatterns": { "scripts/lib/scripts-common/**": true }
 }

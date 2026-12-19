@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# shellcheck source=../lib/scripts-common/all.sh
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/scripts-common/all.sh"
+
 # Must match the -P runner image in .actrc.
 IMAGE_TAG="cache-apt-pkgs-action-ci:local"
 
@@ -23,15 +26,8 @@ EOF
 }
 
 require_tools() {
-  command -v docker >/dev/null 2>&1 || {
-    echo "docker is required" >&2
-    exit 1
-  }
-
-  command -v act >/dev/null 2>&1 || {
-    echo "nektos/act is required: https://github.com/nektos/act" >&2
-    exit 1
-  }
+  cmd_require docker
+  cmd_require act "Install nektos/act: https://github.com/nektos/act"
 }
 
 build_image() {
@@ -52,7 +48,7 @@ run_quick() {
   )
 
   for job in "${jobs[@]}"; do
-    echo "Running job: ${job}"
+    console_info "Running job: ${job}"
     act_run push --job "${job}"
   done
 }
@@ -71,20 +67,19 @@ run_integration() {
   )
 
   for job in "${jobs[@]}"; do
-    echo "Running job: ${job}"
+    console_info "Running job: ${job}"
     act_run push --job "${job}"
   done
 }
 
 main() {
   require_tools
-  cd "$(git rev-parse --show-toplevel)"
+  cd "$(path_repo_root)"
 
   # ci.yml checks out explicit refs; with --bind (or a --reuse'd bound container) that checkout
   # runs as root against this working tree and cleans away all uncommitted and ignored files.
   if grep -qE '^(--bind|--reuse)\b' .actrc; then
-    echo ".actrc must not set --bind or --reuse; checkout would wipe the working tree" >&2
-    exit 1
+    console_die ".actrc must not set --bind or --reuse; checkout would wipe the working tree"
   fi
 
   if [[ $# -lt 1 ]]; then
@@ -106,7 +101,7 @@ main() {
     ;;
   job)
     if [[ $# -ne 2 ]]; then
-      echo "job requires a job name" >&2
+      console_error "job requires a job name"
       usage
       exit 1
     fi
@@ -118,7 +113,7 @@ main() {
     act_run push
     ;;
   *)
-    echo "Unknown command: $1" >&2
+    console_error "Unknown command: $1"
     usage
     exit 1
     ;;

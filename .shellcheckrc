@@ -1,0 +1,3 @@
+# Lets `shellcheck -x` follow `# shellcheck source=` paths relative to each script.
+external-sources=true
+source-path=SCRIPTDIR
