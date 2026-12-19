@@ -121,9 +121,11 @@ function gh(args: string[], input?: string): string {
   if (result.error) {
     fail(`GitHub CLI ('gh') is required: ${result.error.message}`);
   }
+
   if (result.status !== 0) {
     fail(`gh ${args.join(" ")} failed: ${result.stderr.trim() || "unknown error"}`);
   }
+
   return result.stdout;
 }
 
@@ -136,6 +138,7 @@ function readJson<T extends object>(file: string): T {
   if (!parsed || typeof parsed !== "object") {
     fail(`Invalid JSON in ${path.resolve(file)}`);
   }
+
   return parsed;
 }
 
@@ -187,6 +190,7 @@ function uploadSettings(ctx: Context): void {
       rmSync(dir, { recursive: true, force: true });
     }
   }
+
   finish(ctx, `Uploaded repository settings to ${ctx.owner}/${ctx.repo}`);
 }
 
@@ -195,7 +199,7 @@ function uploadSettings(ctx: Context): void {
 function fetchRulesets(ctx: Context): Ruleset[] {
   const list = ghJson<{ id: number }[]>(["api", `/repos/${ctx.owner}/${ctx.repo}/rulesets`]);
   return list.map((entry) =>
-    ghJson<Ruleset>(["api", `/repos/${ctx.owner}/${ctx.repo}/rulesets/${entry.id}`]),
+    ghJson<Ruleset>(["api", `/repos/${ctx.owner}/${ctx.repo}/rulesets/${entry.id}`])
   );
 }
 
@@ -206,6 +210,7 @@ function withAppBypass(ruleset: Ruleset, apps: AppBypass[]): BypassActor[] {
       actors.push({ actor_id: app.appId, actor_type: "Integration", bypass_mode: app.bypassMode });
     }
   }
+
   return actors;
 }
 
@@ -258,12 +263,14 @@ function uploadRulesets(ctx: Context): void {
       info(`Dry-run mode: would PUT with ${JSON.stringify(payload, null, 2)}`);
       continue;
     }
+
     gh(
       ["api", "-X", "PUT", `/repos/${ctx.owner}/${ctx.repo}/rulesets/${ruleset.id}`, "--input", "-"],
-      JSON.stringify(payload),
+      JSON.stringify(payload)
     );
     success(`Ruleset "${ruleset.name}" (${ruleset.id}) synchronized.`);
   }
+
   finish(ctx, "Rulesets applied successfully.");
 }
 
@@ -307,11 +314,12 @@ function uploadVariables(ctx: Context): void {
       if (!ctx.dryRun) {
         gh(
           ["api", "-X", "PATCH", `${base}/${variable.name}`, "--input", "-"],
-          JSON.stringify({ value: variable.value }),
+          JSON.stringify({ value: variable.value })
         );
       }
     }
   }
+
   finish(ctx, "Repository variables applied successfully.");
 }
 
@@ -348,7 +356,7 @@ function uploadTags(ctx: Context): void {
       if (!ctx.dryRun) {
         gh(
           ["api", "-X", "POST", `/repos/${ctx.owner}/${ctx.repo}/git/refs`, "--input", "-"],
-          JSON.stringify({ ref: `refs/tags/${tag.name}`, sha: tag.sha }),
+          JSON.stringify({ ref: `refs/tags/${tag.name}`, sha: tag.sha })
         );
       }
     } else if (existing.sha === tag.sha) {
@@ -356,10 +364,11 @@ function uploadTags(ctx: Context): void {
     } else {
       fail(
         `Repository tag "${tag.name}" points to ${existing.sha}, expected ${tag.sha}. ` +
-          "Tag sync will not retarget existing tags automatically.",
+          "Tag sync will not retarget existing tags automatically."
       );
     }
   }
+
   finish(ctx, "Repository tags applied successfully.");
 }
 
@@ -389,7 +398,7 @@ function main(): void {
   if (values.help || positionals.length !== 1 || (action !== "download" && action !== "upload")) {
     console.log(
       "Usage: gh-sync.mts <download|upload> [--target settings|rulesets|vars|tags|all] [--file PATH]\n" +
-        "                   [--owner OWNER] [--repo REPO] [--dry-run]",
+        "                   [--owner OWNER] [--repo REPO] [--dry-run]"
     );
     process.exitCode = values.help ? 0 : 1;
     return;
@@ -399,6 +408,7 @@ function main(): void {
   if (target !== "all" && !TARGETS.includes(target as Target)) {
     fail(`Unknown --target "${target}". Use settings, rulesets, vars, tags or all.`);
   }
+
   const file = values.file?.trim();
   if (target === "all" && file) {
     fail("--file cannot be used with --target all. Use the default target files instead.");

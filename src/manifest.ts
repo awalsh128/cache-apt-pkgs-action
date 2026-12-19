@@ -86,7 +86,7 @@ export class Manifest {
     /** Inputs of the run that saved the cache. */
     public readonly inputs: ActionInputs,
     /** Outputs of the run that saved the cache. */
-    public readonly outputs: ActionOutputs,
+    public readonly outputs: ActionOutputs
   ) {}
 
   /**
@@ -102,7 +102,7 @@ export class Manifest {
       json.entries.map((entry) => ManifestEntry.fromJSON(entry)),
       CacheKey.fromJSON(json.cacheKey),
       json.inputs,
-      json.outputs,
+      json.outputs
     );
   }
 

@@ -48,7 +48,7 @@ describe("checkDependencyPin", () => {
     "checkDependencyPin unpinned spec %s returns a pin problem",
     (spec) => {
       expect(check(spec, lockOf(spec, REGISTRY_ENTRY))).toEqual([expect.stringContaining("is not pinned")]);
-    },
+    }
   );
 
   it.each([
@@ -60,7 +60,7 @@ describe("checkDependencyPin", () => {
     "checkDependencyPin registry pin with mismatched lock %s returns a problem",
     (_field, entry, message) => {
       expect(check(VERSION, lockOf(VERSION, entry))).toEqual([expect.stringContaining(message)]);
-    },
+    }
   );
 
   it("checkDependencyPin lock root spec differs returns a mismatch problem", () => {

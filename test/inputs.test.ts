@@ -19,7 +19,7 @@ describe("parseSkipSteps", () => {
 
   it("unknown names throws an error with them and every valid name", () => {
     expect(() => parseSkipSteps("ldconfig typo all other")).toThrow(
-      "unknown names: typo, other. Valid names are: all, alternatives, ldconfig, glib-compile-schemas, gdk-pixbuf-query-loaders, gio-querymodules, tex, binfmt.",
+      "unknown names: typo, other. Valid names are: all, alternatives, ldconfig, glib-compile-schemas, gdk-pixbuf-query-loaders, gio-querymodules, tex, binfmt."
     );
   });
 });
@@ -39,7 +39,7 @@ describe("parseEmptyPackagesBehavior", () => {
 
   it.each(["fail", "Error", " warn"])("%j throws an error with it and every valid value", (value) => {
     expect(() => parseEmptyPackagesBehavior(value)).toThrow(
-      `empty_packages_behavior value '${value}' must be one of: error, warn, ignore.`,
+      `empty_packages_behavior value '${value}' must be one of: error, warn, ignore.`
     );
   });
 });

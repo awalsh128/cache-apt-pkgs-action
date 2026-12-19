@@ -27,7 +27,7 @@ function runGit(args: string[], cwd: string): string {
 
 function tryGit(
   args: string[],
-  cwd: string,
+  cwd: string
 ): {
   ok: boolean;
   stdout: string;
@@ -74,9 +74,11 @@ export function compareSemVer(left: SemVer, right: SemVer): number {
   if (left.major !== right.major) {
     return left.major - right.major;
   }
+
   if (left.minor !== right.minor) {
     return left.minor - right.minor;
   }
+
   return left.patch - right.patch;
 }
 
@@ -138,7 +140,7 @@ export function resolveActionRefSha(
   repoSlug: string,
   ref: string,
   tagToSha: Map<string, string>,
-  cwd = process.cwd(),
+  cwd = process.cwd()
 ): string | null {
   const normalizedRef = ref.toLowerCase();
   if (SHA_PIN_PATTERN.test(normalizedRef)) {
@@ -163,7 +165,7 @@ export function resolveActionRefSha(
 export async function isAdminActor(
   actor: string,
   repository: string,
-  token = process.env.GITHUB_TOKEN ?? "",
+  token = process.env.GITHUB_TOKEN ?? ""
 ): Promise<boolean> {
   if (!actor || !repository || !token) {
     return false;

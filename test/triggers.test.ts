@@ -78,7 +78,7 @@ describe("Triggers", () => {
   async function runTriggers(
     restoredPaths: string[],
     skipNames: string[] = [],
-    arch: NodeJS.Architecture = "x64",
+    arch: NodeJS.Architecture = "x64"
   ) {
     const commands: string[][] = [];
     const commandRunner: CommandRunner = {

@@ -67,7 +67,7 @@ function prepare(_pluginConfig: unknown, context: ReleaseContext): void {
         GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com",
         GIT_COMMITTER_NAME: "github-actions[bot]",
         GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com",
-      },
+      }
     );
     logger.log(`Created detached dist commit ${commit} for ${nextRelease.version}`);
     git(["update-ref", "--no-deref", "HEAD", commit]);
@@ -92,7 +92,7 @@ export type PullRequestAuthorLookup = (number: number) => Promise<string | undef
  */
 export async function creditPullRequestAuthors(
   notes: string,
-  lookup: PullRequestAuthorLookup,
+  lookup: PullRequestAuthorLookup
 ): Promise<string> {
   const lines = await Promise.all(
     notes.split("\n").map(async (line) => {
@@ -100,9 +100,10 @@ export async function creditPullRequestAuthors(
       if (!match) {
         return line;
       }
+
       const login = await lookup(Number(match[1]));
       return login ? `${line} by [@${login}](https://github.com/${login})` : line;
-    }),
+    })
   );
   return lines.join("\n");
 }
@@ -124,7 +125,7 @@ async function generateNotes(
   context: Parameters<typeof generateDefaultNotes>[1] & {
     logger: { warn: (message: string) => void };
     env?: NodeJS.ProcessEnv;
-  },
+  }
 ): Promise<string> {
   const notes = await generateDefaultNotes({}, context);
   const env = context.env ?? process.env;
@@ -133,6 +134,7 @@ async function generateNotes(
     context.logger.warn("Skipping PR author credit: no GitHub repository or GITHUB_TOKEN");
     return notes;
   }
+
   return creditPullRequestAuthors(notes, async (number) => {
     const response = await fetch(`https://api.github.com/repos/${repository}/pulls/${number}`, {
       headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json" },
@@ -140,10 +142,12 @@ async function generateNotes(
     if (response.status === 404) {
       return undefined; // An issue reference, not a pull request.
     }
+
     if (!response.ok) {
       context.logger.warn(`Could not read the author of #${number}: HTTP ${response.status}`);
       return undefined;
     }
+
     return ((await response.json()) as { user?: { login?: string } }).user?.login;
   });
 }
@@ -163,6 +167,7 @@ function success(_pluginConfig: unknown, context: SuccessContext): void {
   if (!outputFile) {
     return;
   }
+
   const { gitTag, version } = context.nextRelease;
   const official = !context.branch.prerelease;
   appendFileSync(outputFile, `tag=${gitTag}\nversion=${version}\nofficial=${official}\n`);

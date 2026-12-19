@@ -1,8 +1,12 @@
 {
   "chat.tools.terminal.autoApprove": {},
   "chat.useAgentsMdFile": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll.shellcheck": "always"
+  },
   "editor.defaultFormatter": "esbenp.prettier-vscode",
   "editor.formatOnSave": true,
-  "eslint.validate": ["javascript", "typescript"],
-  "eslint.useFlatConfig": true
+  "editor.rulers": [110],
+  "eslint.useFlatConfig": true,
+  "eslint.validate": ["javascript", "typescript"]
 }

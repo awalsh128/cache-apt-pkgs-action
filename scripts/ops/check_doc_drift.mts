@@ -78,6 +78,7 @@ function main(): void {
   if (drift.length > 0) {
     fail(`Documentation drift:\n${drift.join("\n")}`);
   }
+
   logSuccess("Documentation matches the repo.");
 }
 

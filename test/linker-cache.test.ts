@@ -42,7 +42,7 @@ describe("LinkerCache", () => {
   function findReason(
     restoredPaths: string[],
     cached: [name: string, path: string][] = [],
-    arch: NodeJS.Architecture = "x64",
+    arch: NodeJS.Architecture = "x64"
   ) {
     const lines = cached.map(([name, libraryPath]) => `\t${name} (libc6,x86-64) => ${libraryPath}`);
     const stdout = [`${lines.length} libs found in cache \`/etc/ld.so.cache'`, ...lines, ""].join("\n");
@@ -99,7 +99,7 @@ describe("LinkerCache", () => {
       const reason = await findReason([`${arm64Dir}/libfoo.so.1`], [], arch);
 
       expect(reason).toEqual(expected);
-    },
+    }
   );
 
   it("relative include that includes its parent returns the reason without looping", async () => {
@@ -234,10 +234,10 @@ describe("LinkerCache", () => {
         expect.stringMatching(
           new RegExp(
             `^Rebuilding the shared library cache \\(ldconfig\\) added \\d+\\.\\ds to this restore, ` +
-              `because the loader only finds ${CACHE_ONLY_LIBRARY} through it\\.$`,
-          ),
+              `because the loader only finds ${CACHE_ONLY_LIBRARY} through it\\.$`
+          )
         ),
-        { notice: true },
+        { notice: true }
       );
     });
 
@@ -252,7 +252,7 @@ describe("LinkerCache", () => {
         expect(infoSpy.mock.calls).toEqual([
           ["Skipped ldconfig to save time: no restored library needs the shared library cache rebuilt."],
         ]);
-      },
+      }
     );
 
     it("rebuild needed but skipped does not run ldconfig and logs the reason as a notice", async () => {
@@ -265,7 +265,7 @@ describe("LinkerCache", () => {
         "Skipped ldconfig because of unsafe_skip, but the shared library cache needs a rebuild: " +
           `the loader only finds ${CACHE_ONLY_LIBRARY} through it. ` +
           "Programs may fail to load a restored library.",
-        { notice: true },
+        { notice: true }
       );
     });
 
@@ -274,7 +274,7 @@ describe("LinkerCache", () => {
       run.mockRejectedValue(new Error("sudo: a password is required"));
 
       await expect(linkerCache.updateAfterRestore([CACHE_ONLY_LIBRARY], false)).rejects.toThrow(
-        "sudo: a password is required",
+        "sudo: a password is required"
       );
     });
   });

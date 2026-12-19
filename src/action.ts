@@ -29,6 +29,7 @@ function describeNotInstallable(packages: readonly NotInstallablePackage[]): str
     if (entry.reason === "not-found") {
       return `- '${entry.name}' was not found. Check the name for a typo, or that the repository providing it is set up.`;
     }
+
     const instead =
       entry.alternatives.length > 0
         ? ` Use one of these instead: ${entry.alternatives.join(", ")}.`
@@ -92,9 +93,11 @@ export class ActionRunner {
     if (behavior === "error") {
       throw new Error(EMPTY_PACKAGES_MESSAGE);
     }
+
     if (behavior === "warn") {
       this.logger.warn(EMPTY_PACKAGES_MESSAGE);
     }
+
     return { cacheHit: false, packageVersionList: "", allPackageVersionList: "" };
   }
 
@@ -136,7 +139,7 @@ export class ActionRunner {
     // apt-fast only speeds up installs, so a restore doesn't probe for it.
     const restoreManager = await createPackageManager(false, this.logger, this.logger);
     const manifest = await this.grouped("Cache restore", () =>
-      this.cache.loadAndRestore(cacheKey, inputs.executeInstallScripts, restoreManager, inputs.unsafeSkip),
+      this.cache.loadAndRestore(cacheKey, inputs.executeInstallScripts, restoreManager, inputs.unsafeSkip)
     );
 
     if (manifest !== undefined) {
@@ -158,6 +161,7 @@ export class ActionRunner {
         if (error instanceof PackageNotInstallableError) {
           throw new Error(describeNotInstallable(error.packages), { cause: error });
         }
+
         throw error;
       }
     });
@@ -170,8 +174,8 @@ export class ActionRunner {
         packageInfos.map(async (info) => {
           const files = await buildFileList(info.name, installManager);
           return new ManifestEntry(info.name, files, ownedAlternatives(files, alternatives));
-        }),
-      ),
+        })
+      )
     );
     const outputs = this.toOutputs(false, entries, packageNames, nativeArch);
     const savedManifest = new Manifest(new Date(), entries, cacheKey, inputs, outputs);
@@ -195,15 +199,16 @@ export class ActionRunner {
   private async addAlreadyInstalled(
     installManager: PackageManager,
     packageNames: ActionPackageNames,
-    reported: readonly PackageInfo[],
+    reported: readonly PackageInfo[]
   ): Promise<PackageInfo[]> {
     const unreported = packageNames.missingFrom(reported.map((info) => info.name));
     if (unreported.length === 0) {
       return [...reported];
     }
+
     const installed = await installManager.listInstalled();
     const alreadyInstalled = installed.filter(
-      (info) => packageNames.includes(info.name) && unreported.some((name) => name.name === info.name.name),
+      (info) => packageNames.includes(info.name) && unreported.some((name) => name.name === info.name.name)
     );
     return [...reported, ...alreadyInstalled];
   }
@@ -221,14 +226,14 @@ export class ActionRunner {
     cacheHit: boolean,
     entries: readonly ManifestEntry[],
     packageNames: ActionPackageNames,
-    nativeArch: string,
+    nativeArch: string
   ): ActionOutputs {
     const installed = entries.map((entry) => entry.packageName);
     return {
       cacheHit,
       packageVersionList: this.toCsv(
         installed.filter((name) => packageNames.includes(name)),
-        nativeArch,
+        nativeArch
       ),
       allPackageVersionList: this.toCsv(installed, nativeArch),
     };
@@ -247,7 +252,7 @@ export async function runAction(
   inputs: ActionInputs,
   commandRunner: CommandRunner,
   cache: Cache,
-  logger: ActionsLogger,
+  logger: ActionsLogger
 ): Promise<ActionOutputs> {
   const actionRunner = new ActionRunner(cache, commandRunner, logger);
   return await actionRunner.runAction(inputs);

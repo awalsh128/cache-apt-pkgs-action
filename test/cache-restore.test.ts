@@ -69,7 +69,7 @@ const MANIFEST = new Manifest(
   [...INSTALL_ORDER.map(entryOf), new ManifestEntry(METAPACKAGE, [])],
   KEY,
   MANIFEST_INPUTS,
-  MANIFEST_OUTPUTS,
+  MANIFEST_OUTPUTS
 );
 
 /** Manifest of the requested packages only, which caches saved before the single manifest also hold. */
@@ -88,7 +88,7 @@ async function writeLegacyCache(): Promise<void> {
     [entryOf(REQUESTED_PACKAGE)],
     KEY,
     MANIFEST_INPUTS,
-    MANIFEST_OUTPUTS,
+    MANIFEST_OUTPUTS
   ).writeToFile(path.join(CACHE_DIR, LEGACY_MAIN_MANIFEST_FILENAME));
 }
 
@@ -120,23 +120,27 @@ function recordTar(calls: TarCalls) {
     if (args.includes("--create")) {
       calls.created.push([archive, String(options.input ?? "").split("\0")]);
     }
+
     // Extraction runs as `sh -c <script> sh <archive>...`.
     if (args[0] === "sh" && args[1] === "-c") {
       calls.extracted.push(...args.slice(4));
       calls.extractCommands = (calls.extractCommands ?? 0) + 1;
       calls.events?.push(...args.slice(4).map((archive) => `extract ${path.basename(archive)}`));
     }
+
     if (args[0] === "mkdir") {
       calls.mkdirFlags?.push(...args.slice(1, args.indexOf("--")));
       calls.directories?.push(...args.slice(args.indexOf("--") + 1));
       calls.events?.push("mkdir");
     }
+
     // Install scripts run as `env <VAR=value>... sh -x <script> <action>`.
     if (args[0] === "env") {
       const sh = args.indexOf("sh");
       calls.scriptEnvs?.push(args.slice(1, sh));
       calls.events?.push(`script ${path.basename(args[sh + 2] ?? "")} ${args[sh + 3]}`);
     }
+
     return { cmdLine: "", stdout: "", stderr: "", exitCode: 0 };
   });
 }
@@ -173,7 +177,7 @@ function createCache(
   calls: TarCalls = { created: [], extracted: [] },
   logger = winston.createLogger({ silent: true }),
   linkerCache = fakeLinkerCache(calls),
-  triggers = fakeTriggers(calls),
+  triggers = fakeTriggers(calls)
 ): Cache {
   const commandRunner = { run: recordTar(calls) } as never;
   return new Cache(commandRunner, logger, CACHE_DEFAULT_DIRNAME, linkerCache, triggers);
@@ -234,7 +238,7 @@ describe("Cache", () => {
 
       expect(calls.events?.filter((event) => event === LINKER_CACHE_EVENT)).toHaveLength(1);
       expect(calls.events?.slice(-2)).toEqual([LINKER_CACHE_EVENT, TRIGGERS_EVENT]);
-    },
+    }
   );
 
   it.each([
@@ -251,11 +255,11 @@ describe("Cache", () => {
         KEY,
         false,
         packageManager(),
-        skipSteps,
+        skipSteps
       );
 
       expect(linkerCache.updateAfterRestore).toHaveBeenCalledWith(INSTALL_ORDER.flatMap(filesOf), skip);
-    },
+    }
   );
 
   it("loadAndRestore cache hit passes the restored files and skipped steps to the triggers", async () => {
@@ -266,7 +270,7 @@ describe("Cache", () => {
       KEY,
       false,
       packageManager(),
-      ["gio-querymodules"],
+      ["gio-querymodules"]
     );
 
     expect(triggers.runAfterRestore).toHaveBeenCalledWith(INSTALL_ORDER.flatMap(filesOf), [
@@ -300,7 +304,7 @@ describe("Cache", () => {
         [new ManifestEntry(REQUESTED_PACKAGE, filesOf(REQUESTED_PACKAGE), alternatives)],
         KEY,
         MANIFEST_INPUTS,
-        MANIFEST_OUTPUTS,
+        MANIFEST_OUTPUTS
       );
       await withAlternatives.writeToFile(path.join(CACHE_DIR, MANIFEST_FILENAME));
       fs.writeFileSync(archivePath(REQUESTED_PACKAGE), "");
@@ -322,7 +326,7 @@ describe("Cache", () => {
           LINKER_CACHE_EVENT,
           TRIGGERS_EVENT,
         ]);
-      },
+      }
     );
 
     it("loadAndRestore passes the restored files and alternative links to the linker cache", async () => {
@@ -334,7 +338,7 @@ describe("Cache", () => {
 
       expect(linkerCache.updateAfterRestore).toHaveBeenCalledWith(
         [...filesOf(REQUESTED_PACKAGE), ALTERNATIVE.link, slave.link],
-        false,
+        false
       );
     });
 
@@ -400,7 +404,7 @@ describe("Cache", () => {
       } as never;
 
       await expect(createCache(calls).loadAndRestore(KEY, false, failing)).rejects.toThrow(
-        "alternative path missing",
+        "alternative path missing"
       );
       expect(calls.events).not.toContain(LINKER_CACHE_EVENT);
     });
@@ -443,13 +447,13 @@ describe("Cache", () => {
       winston.createLogger({ silent: true }),
       CACHE_DEFAULT_DIRNAME,
       fakeLinkerCache(),
-      fakeTriggers(),
+      fakeTriggers()
     );
 
     await cache.archiveAndSave(MANIFEST);
 
     expect(run.mock.calls.map(([, , options]) => options?.logLevel)).toEqual(
-      run.mock.calls.map(() => "debug"),
+      run.mock.calls.map(() => "debug")
     );
   });
 
@@ -458,7 +462,7 @@ describe("Cache", () => {
 
     const written = await Manifest.readFromFile(path.join(CACHE_DIR, MANIFEST_FILENAME));
     expect(written.entries.map((entry) => entry.filepaths)).toEqual(
-      MANIFEST.entries.map((entry) => entry.filepaths),
+      MANIFEST.entries.map((entry) => entry.filepaths)
     );
   });
 
@@ -468,7 +472,7 @@ describe("Cache", () => {
     const manifest = await createCache().loadAndRestore(KEY, false, packageManager());
 
     expect(manifest?.entries.map((entry) => entry.packageName.serialize())).toEqual(
-      MANIFEST.entries.map((entry) => entry.packageName.serialize()),
+      MANIFEST.entries.map((entry) => entry.packageName.serialize())
     );
   });
 
@@ -486,7 +490,7 @@ describe("Cache", () => {
     const manifest = await createCache(calls).loadAndRestore(KEY, false, packageManager(calls));
 
     expect(manifest?.entries.map((entry) => entry.packageName.serialize())).toEqual(
-      MANIFEST.entries.map((entry) => entry.packageName.serialize()),
+      MANIFEST.entries.map((entry) => entry.packageName.serialize())
     );
     expect(calls.extracted).toEqual(INSTALL_ORDER.map(archivePath));
   });
@@ -529,7 +533,7 @@ describe("Cache", () => {
       logger,
       CACHE_DEFAULT_DIRNAME,
       fakeLinkerCache(),
-      fakeTriggers(),
+      fakeTriggers()
     );
 
     const manifest = await cache.loadAndRestore(KEY, false, packageManager());
@@ -545,7 +549,7 @@ describe("Cache", () => {
       [new ManifestEntry(METAPACKAGE, [])],
       KEY,
       MANIFEST_INPUTS,
-      MANIFEST_OUTPUTS,
+      MANIFEST_OUTPUTS
     );
     await metaOnly.writeToFile(path.join(CACHE_DIR, MANIFEST_FILENAME));
     const calls: TarCalls = { created: [], extracted: [], events: [] };
@@ -567,7 +571,7 @@ describe("Cache", () => {
       await writeCache();
       const [first] = INSTALL_ORDER;
       vi.mocked(findInstallScript).mockImplementation(async (packageName, scriptType) =>
-        packageName.name === first!.name ? `/var/lib/dpkg/info/${packageName.name}.${scriptType}` : undefined,
+        packageName.name === first!.name ? `/var/lib/dpkg/info/${packageName.name}.${scriptType}` : undefined
       );
       const calls: TarCalls = { created: [], extracted: [], scriptEnvs: [] };
 
@@ -575,7 +579,7 @@ describe("Cache", () => {
 
       const scriptEnv = calls.scriptEnvs?.find((env) => env.includes(nameVar));
       expect(scriptEnv).toContain(`DPKG_MAINTSCRIPT_PACKAGE=${first!.name}`);
-    },
+    }
   );
 
   it.each([
@@ -590,11 +594,11 @@ describe("Cache", () => {
         [entryOf(pkg)],
         KEY,
         MANIFEST_INPUTS,
-        MANIFEST_OUTPUTS,
+        MANIFEST_OUTPUTS
       ).writeToFile(path.join(CACHE_DIR, MANIFEST_FILENAME));
       fs.writeFileSync(archivePath(pkg), "");
       vi.mocked(findInstallScript).mockImplementation(async (packageName, scriptType) =>
-        scriptType === "preinst" ? `/var/lib/dpkg/info/${packageName.name}.${scriptType}` : undefined,
+        scriptType === "preinst" ? `/var/lib/dpkg/info/${packageName.name}.${scriptType}` : undefined
       );
       const calls: TarCalls = { created: [], extracted: [], scriptEnvs: [] };
 
@@ -602,14 +606,14 @@ describe("Cache", () => {
 
       const archVars = calls.scriptEnvs?.[0]?.filter((entry) => entry.startsWith("DPKG_MAINTSCRIPT_ARCH="));
       expect(archVars).toEqual(archVar ? [archVar] : []);
-    },
+    }
   );
 
   it("loadAndRestore with install scripts runs each found script after its archive with the dpkg action", async () => {
     await writeCache();
     const [first, second] = INSTALL_ORDER;
     vi.mocked(findInstallScript).mockImplementation(async (packageName, scriptType) =>
-      packageName.name === first!.name ? `/var/lib/dpkg/info/${packageName.name}.${scriptType}` : undefined,
+      packageName.name === first!.name ? `/var/lib/dpkg/info/${packageName.name}.${scriptType}` : undefined
     );
     const calls: TarCalls = { created: [], extracted: [], events: [] };
 
@@ -650,7 +654,7 @@ describe("Cache", () => {
     vi.mocked(ghcache.saveCache).mockImplementation(saveResult as never);
 
     await expect(createCache().archiveAndSave(MANIFEST)).rejects.toThrow(
-      new RegExp(`^Failed to save cache: .*${message}`),
+      new RegExp(`^Failed to save cache: .*${message}`)
     );
   });
 });

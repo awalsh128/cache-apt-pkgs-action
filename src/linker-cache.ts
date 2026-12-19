@@ -42,11 +42,12 @@ function systemLibraryDirs(arch: NodeJS.Architecture): string[] {
 async function readConfiguredDirs(
   configPath: string,
   root: string,
-  visited = new Set<string>(),
+  visited = new Set<string>()
 ): Promise<string[]> {
   if (visited.has(configPath)) {
     return [];
   }
+
   visited.add(configPath);
 
   const directories: string[] = [];
@@ -57,7 +58,7 @@ async function readConfiguredDirs(
     if (keyword === "include") {
       // A relative pattern is relative to the file that has the include line.
       const absolutePatterns = patterns.map((pattern) =>
-        path.join(path.isAbsolute(pattern) ? root : path.dirname(configPath), pattern),
+        path.join(path.isAbsolute(pattern) ? root : path.dirname(configPath), pattern)
       );
       for await (const includedPath of fs.glob(absolutePatterns)) {
         directories.push(...(await readConfiguredDirs(includedPath, root, visited)));
@@ -66,6 +67,7 @@ async function readConfiguredDirs(
       directories.push(path.resolve(line));
     }
   }
+
   return directories;
 }
 
@@ -90,6 +92,7 @@ async function findUnlinkedLibraries(libraries: readonly string[], root: string)
     if (target === undefined) {
       continue;
     }
+
     const relativeTarget = path.relative(realRoot, target);
     if (relativeTarget !== library) {
       linkedLibraries.add(relativeTarget);
@@ -97,6 +100,7 @@ async function findUnlinkedLibraries(libraries: readonly string[], root: string)
       unlinkedCandidates.push(library);
     }
   }
+
   return unlinkedCandidates.filter((library) => !linkedLibraries.has(library));
 }
 
@@ -116,9 +120,11 @@ async function readLinkerCache(commandRunner: CommandRunner): Promise<Map<string
     if (libraryPath === undefined) {
       continue;
     }
+
     const [name = ""] = entry.split(" (");
     pathsByName.set(name, [...(pathsByName.get(name) ?? []), libraryPath]);
   }
+
   return pathsByName;
 }
 
@@ -142,7 +148,7 @@ async function checkRestoredFiles(
   restoredPaths: readonly string[],
   commandRunner: CommandRunner,
   root: string,
-  arch: NodeJS.Architecture,
+  arch: NodeJS.Architecture
 ): Promise<string | undefined> {
   // The same library can be named through /lib and /usr/lib, so compare paths without directory symlinks.
   const canonicalize = createPathCanonicalizer(root);
@@ -151,7 +157,7 @@ async function checkRestoredFiles(
 
   const configDir = canonicalizeDir(LINKER_CONFIG_DIR);
   const configFiles = restoredFiles.filter(
-    (file) => file === canonicalize(LINKER_CONFIG_PATH) || path.dirname(file) === configDir,
+    (file) => file === canonicalize(LINKER_CONFIG_PATH) || path.dirname(file) === configDir
   );
   if (configFiles.length > 0) {
     return `the restore added linker config ${describeFiles(configFiles)}`;
@@ -164,7 +170,7 @@ async function checkRestoredFiles(
 
   const systemDirs = new Set(systemLibraryDirs(arch).map(canonicalizeDir));
   const configuredDirs = new Set(
-    (await readConfiguredDirs(path.join(root, LINKER_CONFIG_PATH), root)).map(canonicalizeDir),
+    (await readConfiguredDirs(path.join(root, LINKER_CONFIG_PATH), root)).map(canonicalizeDir)
   );
   const cacheOnlyLibraries = libraries.filter((file) => {
     const dir = path.dirname(file);
@@ -179,6 +185,7 @@ async function checkRestoredFiles(
   if (systemLibraries.length === 0) {
     return undefined;
   }
+
   const unlinkedLibraries = await findUnlinkedLibraries(systemLibraries, root);
   if (unlinkedLibraries.length > 0) {
     return `no restored link with a shorter name points to ${describeFiles(unlinkedLibraries)}`;
@@ -193,6 +200,7 @@ async function checkRestoredFiles(
   if (shadowedLibraries.length > 0) {
     return `it lists another path for ${describeFiles(shadowedLibraries)}`;
   }
+
   return undefined;
 }
 
@@ -217,7 +225,7 @@ export class LinkerCache {
     commandRunner: CommandRunner,
     logger: winston.Logger,
     root: string = "/",
-    arch: NodeJS.Architecture = process.arch,
+    arch: NodeJS.Architecture = process.arch
   ) {
     this.commandRunner = commandRunner;
     this.logger = logger;
@@ -256,15 +264,16 @@ export class LinkerCache {
     const reason = await this.findRebuildReason(restoredPaths);
     if (!reason) {
       this.logger.info(
-        "Skipped ldconfig to save time: no restored library needs the shared library cache rebuilt.",
+        "Skipped ldconfig to save time: no restored library needs the shared library cache rebuilt."
       );
       return;
     }
+
     if (skip) {
       this.logger.info(
         `Skipped ldconfig because of unsafe_skip, but the shared library cache needs a rebuild: ${reason}. ` +
           "Programs may fail to load a restored library.",
-        { notice: true },
+        { notice: true }
       );
       return;
     }
@@ -274,7 +283,7 @@ export class LinkerCache {
     const seconds = ((performance.now() - start) / 1000).toFixed(1);
     this.logger.info(
       `Rebuilding the shared library cache (ldconfig) added ${seconds}s to this restore, because ${reason}.`,
-      { notice: true },
+      { notice: true }
     );
   }
 }

@@ -34,6 +34,7 @@ function getFinalExitCode(code: number | null, signal: NodeJS.Signals | null): n
   } else if (signal === "SIGKILL") {
     return 137; // Standard for SIGKILL (128 + 9)
   }
+
   return 1; // Fallback for unknown signal
 }
 
@@ -45,6 +46,7 @@ async function execute(cmdLine: string): Promise<LogResult> {
       reject(new Error("Command line cannot be empty."));
       return;
     }
+
     const env = { ...process.env };
     if (!env.LC_ALL) {
       env.LC_ALL = "C";
@@ -74,6 +76,7 @@ async function execute(cmdLine: string): Promise<LogResult> {
       if (settled) {
         return;
       }
+
       settled = true;
       fn();
     };
@@ -105,11 +108,12 @@ async function execute(cmdLine: string): Promise<LogResult> {
           - stderr: ${stderr}
           - code: ${code}
           - signal: ${signal}
-          `),
-          ),
+          `)
+          )
         );
         return;
       }
+
       finalize(() => {
         const finalExitCode = getFinalExitCode(code, signal);
 

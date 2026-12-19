@@ -77,7 +77,7 @@ describe("instrumentation", () => {
       expect(instruments.cacheDirPath).toBe(expectedDir);
       expect(instruments.artifacts.dir).toBe(expectedDir);
       await vi.waitFor(() =>
-        expect(fs.readFileSync(path.join(expectedDir, "capa_app.log"), "utf8")).toContain("app message"),
+        expect(fs.readFileSync(path.join(expectedDir, "capa_app.log"), "utf8")).toContain("app message")
       );
       fs.rmSync(home, { recursive: true, force: true });
     });
@@ -85,7 +85,7 @@ describe("instrumentation", () => {
     /** Runs `work` against fresh instruments, then closes their log files before removing them. */
     async function withInstruments(
       work: (instruments: Instruments) => void,
-      debug: boolean = false,
+      debug: boolean = false
     ): Promise<void> {
       const home = fs.mkdtempSync(path.join(os.tmpdir(), "instruments-test-"));
       vi.stubEnv("HOME", home);
@@ -98,8 +98,8 @@ describe("instrumentation", () => {
       });
       await Promise.all(
         [instruments.appLogger, instruments.execLogger].map(
-          (logger) => new Promise((resolve) => logger.end(resolve)),
-        ),
+          (logger) => new Promise((resolve) => logger.end(resolve))
+        )
       );
       fs.rmSync(home, { recursive: true, force: true });
     }
@@ -157,8 +157,8 @@ describe("instrumentation", () => {
 
       await vi.waitFor(() =>
         expect(fs.readFileSync(path.join(instruments.cacheDirPath, filename), "utf8")).toContain(
-          "query output",
-        ),
+          "query output"
+        )
       );
       instruments.appLogger.end();
       instruments.execLogger.end();

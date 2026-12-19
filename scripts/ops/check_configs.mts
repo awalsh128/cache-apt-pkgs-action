@@ -66,6 +66,7 @@ function getByPath(root: unknown, pathExpression: string): { found: boolean; val
       if (!Array.isArray(cursor) || token < 0 || token >= cursor.length) {
         return { found: false, value: undefined };
       }
+
       cursor = cursor[token];
       continue;
     }
@@ -110,7 +111,7 @@ function expectFieldType(
   doc: unknown,
   fieldPath: string,
   expectedType: string,
-  addError: (message: string) => void,
+  addError: (message: string) => void
 ) {
   const result = getByPath(doc, fieldPath);
   if (!result.found) {
@@ -129,7 +130,7 @@ function expectFieldValue(
   fieldPath: string,
   expectedValue: unknown,
   addError: (message: string) => void,
-  errorMessage?: string,
+  errorMessage?: string
 ) {
   const result = getByPath(doc, fieldPath);
   if (!result.found) {
@@ -139,7 +140,7 @@ function expectFieldValue(
 
   if (result.value !== expectedValue) {
     addError(
-      `field '${fieldPath}' value '${result.value}' does not match expected '${expectedValue}'${errorMessage ? `: ${errorMessage}` : ""}`,
+      `field '${fieldPath}' value '${result.value}' does not match expected '${expectedValue}'${errorMessage ? `: ${errorMessage}` : ""}`
     );
   }
 }
@@ -200,6 +201,7 @@ function main(): void {
     for (const errorText of errors) {
       logError(`- ${errorText}`);
     }
+
     fail("Validation failed.");
   }
 

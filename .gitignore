@@ -1,8 +1,4 @@
 .DS_Store
-.vscode/*
-!.vscode/tasks.json
-!.vscode/settings.json
-!.vscode/extensions.json
 coverage/
 dist/
 docs/api/
