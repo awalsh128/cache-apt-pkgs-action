@@ -12,6 +12,9 @@ vi.mock("@actions/core", () => ({
   notice: vi.fn(),
   warning: vi.fn(),
   error: vi.fn(),
+  startGroup: vi.fn(),
+  endGroup: vi.fn(),
+  setSecret: vi.fn(),
 }));
 
 describe("instrumentation", () => {
@@ -108,13 +111,13 @@ describe("instrumentation", () => {
     ] as const)("appLogger %s message reaches the workflow log", async (level, workflowLogFn) => {
       await withInstruments((instruments) => instruments.appLogger.log(level, "to the workflow log"));
 
-      expect(workflowLogFn).toHaveBeenCalledWith("to the workflow log");
+      expect(vi.mocked(workflowLogFn).mock.calls[0]?.[0]).toBe("to the workflow log");
     });
 
     it("appLogger info message marked as a notice is written as an annotation only", async () => {
       await withInstruments((instruments) => instruments.appLogger.info("worth noticing", { notice: true }));
 
-      expect(core.notice).toHaveBeenCalledWith("worth noticing");
+      expect(core.notice).toHaveBeenCalledWith("worth noticing", undefined);
       expect(core.info).not.toHaveBeenCalled();
     });
 
@@ -132,12 +135,6 @@ describe("instrumentation", () => {
       await withInstruments((instruments) => instruments.appLogger.debug("query output"), true);
 
       expect(core.info).toHaveBeenCalledWith("query output");
-    });
-
-    it("appLogger message at a level without a workflow log equivalent is written as an error", async () => {
-      await withInstruments((instruments) => instruments.appLogger.log("http", "odd level"), true);
-
-      expect(core.error).toHaveBeenCalledWith("[UNKNOWN LEVEL]: http, message: odd level");
     });
 
     it("appLogger debug message with debug off is not written to the workflow log", async () => {
@@ -182,39 +179,4 @@ describe("instrumentation", () => {
       expect(written).toHaveLength(times);
     });
   });
-
-  // describe("Instruments", () => {
-  //   it("constructor initializes properties correctly", () => {
-  //     const cacheDir = "/path/to/cache";
-  //     const debug = true;
-  //     const artifacts = new Artifacts(
-  //       "/path/to/cache",
-  //       ARTIFACT_FILENAMES,
-  //       debug,
-  //     );
-
-  //     const instruments = new Instruments(cacheDir, debug, artifacts);
-  //     expect(instruments).toEqual({
-  //       cacheDir: cacheDir,
-  //       debug: debug,
-  //       artifacts: artifacts,
-  //       appLogger: expect.toBeTypeOf("object"),
-  //       execLogger: expect.toBeTypeOf("object"),
-  //     });
-  //   });
-
-  //   it("constructor initializes artifacts when not provided", () => {
-  //     const cacheDir = "/path/to/cache";
-  //     const debug = false;
-
-  //     const instruments = new Instruments(cacheDir, debug);
-  //     expect(instruments).toEqual({
-  //       cacheDir: cacheDir,
-  //       debug: debug,
-  //       artifacts: expect.toBeTypeOf("object"),
-  //       appLogger: expect.toBeTypeOf("object"),
-  //       execLogger: expect.toBeTypeOf("object"),
-  //     });
-  //   });
-  // });
 });

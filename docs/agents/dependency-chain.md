@@ -3,17 +3,15 @@
 These `awalsh128` repos depend on each other. Check this chain before a breaking change, a major release, or a
 Node, `@actions/core` or `winston` upgrade.
 
-| Repo                                                 | Ships                                                                                            | Depends on (owned)                                                          |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `winston-host-adapters`                              | npm: `@awalsh128/winston-host`, `@awalsh128/winston-github-actions`, `@awalsh128/winston-vscode` | `winston-host` (same workspace); the `npm-publish-strict` action to publish |
-| `npm-publish-strict`                                 | GitHub Action                                                                                    | `@awalsh128/winston-github-actions` (caret range, bundled into `dist/`)     |
-| `ts-apt`                                             | npm: `ts-apt`                                                                                    | the `npm-publish-strict` action to publish                                  |
-| `cache-apt-pkgs-action` (v2 on `staging-2`/`main-2`) | GitHub Action                                                                                    | `ts-apt` (exact version, or a full commit SHA while unreleased)             |
+| Repo                                                 | Ships                                                                                            | Depends on (owned)                                                                                                   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `winston-host-adapters`                              | npm: `@awalsh128/winston-host`, `@awalsh128/winston-github-actions`, `@awalsh128/winston-vscode` | `winston-host` (same workspace); the `npm-publish-strict` action to publish                                          |
+| `npm-publish-strict`                                 | GitHub Action                                                                                    | `@awalsh128/winston-github-actions` (caret range, bundled into `dist/`)                                              |
+| `ts-apt`                                             | npm: `ts-apt`                                                                                    | the `npm-publish-strict` action to publish                                                                           |
+| `cache-apt-pkgs-action` (v2 on `staging-2`/`main-2`) | GitHub Action                                                                                    | `ts-apt` (exact version, or a full commit SHA while unreleased), `@awalsh128/winston-github-actions` (exact version) |
 
-- Code flows `winston-host` → `winston-github-actions` → `npm-publish-strict`, and `ts-apt` →
-  `cache-apt-pkgs-action`.
-- Planned: `cache-apt-pkgs-action` switches its logger to `@awalsh128/winston-github-actions` (3.x, exact
-  pin).
+- Code flows `winston-host` → `winston-github-actions` → `npm-publish-strict` and `cache-apt-pkgs-action`, and
+  `ts-apt` → `cache-apt-pkgs-action`.
 - MUST release the upstream change first, then bump the downstream pin in the change that uses it.
 - MUST open a follow-up PR in each downstream repo for an upstream major release, and list them in the release
   PR.
@@ -33,5 +31,6 @@ Node, `@actions/core` or `winston` upgrade.
 - `ts-apt` pins `npm-publish-strict` to a full commit SHA; make it one a release tag points at, with a
   matching `# vX.Y.Z` comment (`git tag --points-at <sha>`). Its current pin `6b3ccbe` (commented `v1.0.0`)
   has no tag; `v1.0.0` is `b778d3a`.
-- This repo is the end of the chain: before bumping `ts-apt`, check its release notes for changes to the
-  `PackageManager` API and the Node, `@actions/core` and `winston` ranges above.
+- This repo is the end of the chain: before bumping `ts-apt` or `winston-github-actions`, check its release
+  notes for changes to the `PackageManager` or logger API and the Node, `@actions/core` and `winston` ranges
+  above.

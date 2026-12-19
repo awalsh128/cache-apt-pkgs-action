@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import winston from "winston";
+import { ActionsLogger } from "@awalsh128/winston-github-actions";
 import { Manifest, ManifestEntry } from "../src/manifest.js";
 import { CacheKey } from "../src/cache.js";
 import { ActionPackageNames } from "../src/packages.js";
@@ -11,6 +11,7 @@ import {
 } from "ts-apt";
 
 import { ActionRunner } from "../src/action.js";
+import { fakeCore } from "./fake-core.js";
 import { MANIFEST_INPUTS, MANIFEST_OUTPUTS } from "./manifest-fixtures.js";
 
 vi.mock("ts-apt", async (importOriginal) => {
@@ -39,8 +40,10 @@ describe("ActionRunner", () => {
       run: vi.fn(),
     };
 
-    const logger = winston.createLogger({ silent: true });
+    const core = fakeCore();
+    const logger = new ActionsLogger({ core });
     return {
+      core,
       runner: new ActionRunner(cache as never, commandRunner as never, logger),
       cache,
       commandRunner,
@@ -290,10 +293,9 @@ describe("ActionRunner", () => {
     expect(update.mock.invocationCallOrder[0]).toBeLessThan(install.mock.invocationCallOrder[0]!);
   });
 
-  it("runAction cache miss logs how long each install step took", async () => {
-    const { runner, cache, logger } = createRunner();
+  it("runAction cache miss groups each install step and logs how long it took", async () => {
+    const { runner, cache, core } = createRunner();
     cache.loadAndRestore.mockResolvedValue(undefined);
-    const infoSpy = vi.spyOn(logger, "info");
     vi.mocked(createPackageManager).mockResolvedValue({
       update: vi.fn().mockResolvedValue(0),
       install: vi.fn().mockResolvedValue([]),
@@ -311,17 +313,19 @@ describe("ActionRunner", () => {
       debug: false,
     });
 
-    const messages = infoSpy.mock.calls.map(([message]) => String(message));
-    expect(
-      [
-        "Cache restore",
-        "apt update",
-        "apt install",
-        "Listing alternatives",
-        "Listing installed files",
-        "Archive and cache save",
-      ].map((step) => messages.some((message) => new RegExp(`^${step} took \\d+\\.\\ds$`).test(message))),
-    ).toEqual([true, true, true, true, true, true]);
+    const steps = [
+      "Cache restore",
+      "apt update",
+      "apt install",
+      "Listing alternatives",
+      "Listing installed files",
+      "Archive and cache save",
+    ];
+    expect(core.startGroup.mock.calls).toEqual(steps.map((step) => [step]));
+    expect(core.endGroup).toHaveBeenCalledTimes(steps.length);
+    expect(core.info.mock.calls).toEqual(
+      steps.map((step) => [expect.stringMatching(new RegExp(`^${step} \\(\\d+ms\\)$`))]),
+    );
   });
 
   describe("input validation", () => {

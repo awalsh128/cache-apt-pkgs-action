@@ -11,7 +11,7 @@ import { Cache, CacheKey } from "./cache.js";
 import { Manifest, ManifestEntry } from "./manifest.js";
 import { ActionPackageNames, buildFileList, ownedAlternatives } from "./packages.js";
 import type { ActionInputs, EmptyPackageBehavior } from "./inputs.js";
-import winston from "winston";
+import type { ActionsLogger } from "@awalsh128/winston-github-actions";
 
 const FORCE_UPDATE_INCREMENT = "1";
 
@@ -49,9 +49,9 @@ export interface ActionOutputs {
 export class ActionRunner {
   private readonly cache: Cache;
   private readonly commandRunner: CommandRunner;
-  private readonly logger: winston.Logger;
+  private readonly logger: ActionsLogger;
 
-  constructor(cache: Cache, commandRunner: CommandRunner, logger: winston.Logger) {
+  constructor(cache: Cache, commandRunner: CommandRunner, logger: ActionsLogger) {
     this.cache = cache;
     this.commandRunner = commandRunner;
     this.logger = logger;
@@ -99,18 +99,19 @@ export class ActionRunner {
   }
 
   /**
-   * Runs a step and logs how long it took, so a slow run shows which step was slow without debug logging.
+   * Runs a step in a log group and logs how long it took, so a slow run shows which step was slow without
+   * debug logging.
    *
-   * @param label Name of the step, as it should read in the log.
+   * @param title Name of the step, used for the group and the time.
    * @param work The step to run.
    * @returns What the step returns.
    */
-  private async timed<T>(label: string, work: () => Promise<T>): Promise<T> {
-    const start = performance.now();
+  private async grouped<T>(title: string, work: () => Promise<T>): Promise<T> {
+    const group = this.logger.group(title);
     try {
       return await work();
     } finally {
-      this.logger.info(`${label} took ${((performance.now() - start) / 1000).toFixed(1)}s`);
+      group.dispose();
     }
   }
 
@@ -134,7 +135,7 @@ export class ActionRunner {
 
     // apt-fast only speeds up installs, so a restore doesn't probe for it.
     const restoreManager = await createPackageManager(false, this.logger, this.logger);
-    const manifest = await this.timed("Cache restore", () =>
+    const manifest = await this.grouped("Cache restore", () =>
       this.cache.loadAndRestore(cacheKey, inputs.executeInstallScripts, restoreManager, inputs.unsafeSkip),
     );
 
@@ -149,8 +150,8 @@ export class ActionRunner {
 
     // Runner images ship an apt index that can predate the archive, so a package whose version was
     // superseded (e.g. a security update) 404s on download. Refresh it before every fresh install.
-    await this.timed("apt update", () => installManager.update());
-    const reportedInfos = await this.timed("apt install", async () => {
+    await this.grouped("apt update", () => installManager.update());
+    const reportedInfos = await this.grouped("apt install", async () => {
       try {
         return await installManager.install(packageNames.toArray());
       } catch (error) {
@@ -163,8 +164,8 @@ export class ActionRunner {
     const packageInfos = await this.addAlreadyInstalled(installManager, packageNames, reportedInfos);
     // Collect each package's installed files so the archives have content, and the alternatives it
     // registered, since their links aren't in the file list.
-    const alternatives = await this.timed("Listing alternatives", () => installManager.listAlternatives());
-    const entries = await this.timed("Listing installed files", () =>
+    const alternatives = await this.grouped("Listing alternatives", () => installManager.listAlternatives());
+    const entries = await this.grouped("Listing installed files", () =>
       Promise.all(
         packageInfos.map(async (info) => {
           const files = await buildFileList(info.name, installManager);
@@ -174,7 +175,7 @@ export class ActionRunner {
     );
     const outputs = this.toOutputs(false, entries, packageNames, nativeArch);
     const savedManifest = new Manifest(new Date(), entries, cacheKey, inputs, outputs);
-    await this.timed("Archive and cache save", () => this.cache.archiveAndSave(savedManifest));
+    await this.grouped("Archive and cache save", () => this.cache.archiveAndSave(savedManifest));
     return outputs;
   }
 
@@ -246,7 +247,7 @@ export async function runAction(
   inputs: ActionInputs,
   commandRunner: CommandRunner,
   cache: Cache,
-  logger: winston.Logger,
+  logger: ActionsLogger,
 ): Promise<ActionOutputs> {
   const actionRunner = new ActionRunner(cache, commandRunner, logger);
   return await actionRunner.runAction(inputs);

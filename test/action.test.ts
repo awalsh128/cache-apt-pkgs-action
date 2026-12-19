@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import winston from "winston";
+import { ActionsLogger } from "@awalsh128/winston-github-actions";
 import { runAction, type ActionOutputs } from "../src/action.js";
 import type { ActionInputs } from "../src/inputs.js";
 import { Manifest, ManifestEntry } from "../src/manifest.js";
 import { CacheKey } from "../src/cache.js";
 import { createPackageName } from "ts-apt";
 import { ActionPackageNames } from "../src/packages.js";
+import { fakeCore } from "./fake-core.js";
 import { MANIFEST_INPUTS, MANIFEST_OUTPUTS } from "./manifest-fixtures.js";
 
 const NATIVE_ARCH = "amd64";
@@ -60,17 +61,11 @@ describe("runAction", () => {
       run: async () => {},
     };
 
-    const mockLogger = {
-      info: () => {},
-      error: () => {},
-      debug: () => {},
-    };
-
     const outputs: ActionOutputs = await runAction(
       inputs,
       mockCommandRunner as never,
       mockCache as never,
-      mockLogger as never,
+      new ActionsLogger({ core: fakeCore() }),
     );
 
     expect(outputs.cacheHit).toBe(true);
@@ -115,7 +110,7 @@ describe("runAction", () => {
       inputs,
       {} as never,
       mockCache as never,
-      winston.createLogger({ silent: true }),
+      new ActionsLogger({ core: fakeCore() }),
     );
 
     expect(outputs.packageVersionList).toBe(`${PKG_NAME}=${PKG_VER},${PKG2_NAME}:${FOREIGN_ARCH}=${PKG_VER}`);
