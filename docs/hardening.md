@@ -7,7 +7,7 @@ requirements.
 
 It is a JavaScript action on the `node24` runtime, so your workflow does not run `npm install` to use it. The
 runtime packages it declares in `package.json` are `@actions/artifact`, `@actions/cache`, `@actions/core`,
-`ts-apt`, `winston` and `winston-transport`.
+`@awalsh128/winston-github-actions`, `ts-apt` and `winston`.
 
 ## Inputs that matter
 

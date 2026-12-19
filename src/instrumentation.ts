@@ -1,7 +1,7 @@
 import * as core from "@actions/core";
 import { DefaultArtifactClient } from "@actions/artifact";
+import { ActionsLogger, type ActionsLoggerOptions } from "@awalsh128/winston-github-actions";
 import winston from "winston";
-import Transport from "winston-transport";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
@@ -101,58 +101,33 @@ function createExecLogger(debug: boolean, filepath: string): winston.Logger {
 }
 
 /**
- * Writes each log line to the workflow log through `@actions/core`, at the matching level.
+ * The `@actions/core` the app logger writes through.
  *
- * A logger's own `logged` event is not emitted by winston (only a transport emits it), so a listener on the
- * logger never ran and none of the action's messages reached the workflow log. A transport receives every
- * line the logger accepts, after the level filter.
+ * The logger takes its level from `isDebug`, so debug lines are kept when either the `debug` input or the
+ * runner's step debug logging is on. The runner hides `core.debug` without step debug logging, so with just
+ * the input they are written as normal lines.
  *
- * A debug line only gets here when debugging is on. The runner hides `core.debug` unless step debug logging
- * is on, so with just the `debug` input the line is written as a normal one.
- *
- * An info line logged with `{ notice: true }` becomes a notice annotation, which the run's summary page shows.
+ * @param debug Whether debug lines belong in the job log.
  */
-class ActionsCoreTransport extends Transport {
-  log(info: { level: string; message: unknown; notice?: boolean }, callback: () => void): void {
-    const message = String(info.message);
-    switch (info.level) {
-      case "debug":
-        if (core.isDebug()) {
-          core.debug(message);
-        } else {
-          core.info(message);
-        }
-        break;
-      case "info":
-        if (info.notice) {
-          core.notice(message);
-        } else {
-          core.info(message);
-        }
-        break;
-      case "warn":
-        core.warning(message);
-        break;
-      case "error":
-        core.error(message);
-        break;
-      default:
-        core.error(`[UNKNOWN LEVEL]: ${info.level}, message: ${message}`);
-        break;
-    }
-    callback();
-  }
+function jobLogCore(debug: boolean): NonNullable<ActionsLoggerOptions["core"]> {
+  return {
+    ...core,
+    isDebug: () => debug,
+    debug: (message) => (core.isDebug() ? core.debug(message) : core.info(message)),
+  };
 }
 
 /** Create the logger used for GitHub Actions integration. */
-function createGitHubLogger(debug: boolean, filepath: string): winston.Logger {
-  return winston.createLogger({
-    level: "debug",
-    transports: [
-      createStream(filepath, winston.format.combine(winston.format.timestamp(), winston.format.json())),
-      new ActionsCoreTransport({ level: jobLogLevel(debug) }),
-    ],
-  });
+function createGitHubLogger(debug: boolean, filepath: string): ActionsLogger {
+  const file = createStream(
+    filepath,
+    winston.format.combine(winston.format.timestamp(), winston.format.json()),
+  );
+  // `env` is empty so that `debug` alone sets the job log level.
+  const logger = new ActionsLogger({ core: jobLogCore(debug), env: {}, transports: [file] });
+  // The logger gives every transport the job log's level.
+  file.level = "debug";
+  return logger;
 }
 
 /** Container for all instrumentation: telemetry, logging, and artifacts generated */
@@ -166,7 +141,7 @@ export class Instruments {
   /** Manages artifact creation and upload.  */
   readonly artifacts: Artifacts;
   /** Logger used for GitHub Actions integration. */
-  readonly appLogger: winston.Logger;
+  readonly appLogger: ActionsLogger;
   /** Logger used for command line execution. */
   readonly execLogger: winston.Logger;
 
