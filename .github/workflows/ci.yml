@@ -782,17 +782,15 @@ jobs:
     steps:
       - *checkout_actions
       - uses: ./.github/actions/integration-setup
-      # Purging runs the triggers again, so nothing of the packages is left for the checks to find.
-      - name: Remove the packages from the runner image
+      # If the runner image ships one of the packages, this job can't tell a restore from the image.
+      - name: Require that the runner image doesn't already have the packages
         run: |
-          set -euo pipefail
-          sudo apt-get purge -y dconf-editor webp-pixbuf-loader gvfs
-          if gsettings list-schemas | grep -Fx ca.desrt.dconf-editor.Settings ||
-            grep -F webp /usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/2.10.0/loaders.cache ||
-            grep -F libgvfsdbus.so /usr/lib/x86_64-linux-gnu/gio/modules/giomodule.cache; then
-            echo "::error::The runner still has a package's trigger result, so this job can't prove a restore."
-            exit 1
-          fi
+          for package in dconf-editor webp-pixbuf-loader gvfs; do
+            if dpkg -s "$package" >/dev/null 2>&1; then
+              echo "::error::$package is already installed on this runner image, so this job proves nothing."
+              exit 1
+            fi
+          done
         shell: bash
       - name: Execute
         id: execute
