@@ -2,11 +2,12 @@ import * as core from "@actions/core";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { runAction, type ActionInputs } from "./action.js";
+import { runAction } from "./action.js";
 import { DefaultCommandRunner } from "ts-apt";
 import { Cache, CACHE_DEFAULT_DIRNAME } from "./cache.js";
 import { Instruments } from "./instrumentation.js";
-import { parseSkipSteps } from "./steps.js";
+import { LinkerCache } from "./linker-cache.js";
+import { parseEmptyPackagesBehavior, parseSkipSteps, type ActionInputs } from "./inputs.js";
 
 /**
  * Marks the bundled ts-apt apt-fast script executable when it's present.
@@ -26,34 +27,18 @@ function ensureBundledScriptsExecutable(
 }
 
 /**
- * Parses empty package behavior input from workflow configuration.
- *
- * @param value Raw behavior input.
- * @returns Parsed behavior enum value.
- * @throws Error when value is outside the supported set.
- */
-function parseEmptyPackagesBehavior(value: string): "error" | "warn" | "ignore" {
-  if (value === "error" || value === "warn" || value === "ignore") {
-    return value;
-  }
-
-  throw new Error(`empty_packages_behavior value '${value}' must be one of: error, warn, ignore.`);
-}
-
-/**
  * Reads and validates typed action inputs from GitHub Actions runtime.
  *
  * @returns Parsed and validated action inputs.
+ * @throws Error when an input has a value outside its supported set.
  */
 function getInputs(): ActionInputs {
-  const emptyPackagesBehaviorRaw = core.getInput("empty_packages_behavior") || "error";
-
   return {
     // Not required here: an empty list is handled by empty_packages_behavior, as it was in v1.
     packages: core.getInput("packages"),
     version: core.getInput("version"),
     executeInstallScripts: core.getBooleanInput("execute_install_scripts"),
-    emptyPackagesBehavior: parseEmptyPackagesBehavior(emptyPackagesBehaviorRaw),
+    emptyPackagesBehavior: parseEmptyPackagesBehavior(core.getInput("empty_packages_behavior")),
     unsafeSkip: parseSkipSteps(core.getInput("unsafe_skip")),
     debug: core.getBooleanInput("debug"),
   };
@@ -73,11 +58,12 @@ async function main(): Promise<void> {
   try {
     ensureBundledScriptsExecutable();
     const commandRunner = new DefaultCommandRunner(instruments.execLogger, instruments.execLogger);
+    const linkerCache = new LinkerCache(commandRunner, instruments.appLogger);
 
     const outputs = await runAction(
       inputs,
       commandRunner,
-      new Cache(commandRunner, instruments.appLogger, instruments.cacheDir),
+      new Cache(commandRunner, instruments.appLogger, instruments.cacheDir, linkerCache),
       instruments.appLogger,
     );
 

@@ -1,5 +1,6 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
+import type * as winston from "winston";
 import type { CommandRunner } from "ts-apt";
 import { createPathCanonicalizer } from "./packages.js";
 
@@ -203,28 +204,84 @@ async function checkRestoredFiles(
 }
 
 /**
- * Decides whether restored files need the linker cache (`/etc/ld.so.cache`) rebuilt with `ldconfig`.
+ * The dynamic linker's cache (`/etc/ld.so.cache`), which a restore may leave out of date.
  *
- * The loader finds a library in a system directory without the cache, so most restores don't need it. Call
- * this after extracting, so the linker config includes restored files.
- *
- * @param restoredPaths Paths of the restored files and links, absolute or root-relative.
- * @param commandRunner Runs `ldconfig -p`, which prints the current cache.
- * @param root Root filesystem path.
- * @param arch Architecture of the runner.
- * @returns Why a rebuild is needed, or `undefined` when it isn't. A failed check is a reason too.
+ * The loader finds a library in a system directory without the cache, so most restores don't need a rebuild.
  */
-export async function findLinkerCacheRebuildReason(
-  restoredPaths: readonly string[],
-  commandRunner: CommandRunner,
-  root: string = "/",
-  arch: NodeJS.Architecture = process.arch,
-): Promise<string | undefined> {
-  try {
-    return await checkRestoredFiles(restoredPaths, commandRunner, root, arch);
-  } catch (error) {
-    // There is no telling whether a library needs the cache, so rebuild to be safe.
-    const message = error instanceof Error ? error.message : String(error);
-    return `the restored libraries could not be checked (${message})`;
+export class LinkerCache {
+  private readonly commandRunner: CommandRunner;
+  private readonly logger: winston.Logger;
+  private readonly root: string;
+  private readonly arch: NodeJS.Architecture;
+
+  /**
+   * @param commandRunner Runs `ldconfig`.
+   * @param logger Receives the outcome of each update.
+   * @param root Root filesystem path.
+   * @param arch Architecture of the runner.
+   */
+  constructor(
+    commandRunner: CommandRunner,
+    logger: winston.Logger,
+    root: string = "/",
+    arch: NodeJS.Architecture = process.arch,
+  ) {
+    this.commandRunner = commandRunner;
+    this.logger = logger;
+    this.root = root;
+    this.arch = arch;
+  }
+
+  /**
+   * Decides whether restored files need the linker cache rebuilt with `ldconfig`.
+   *
+   * Call this after extracting, so the linker config includes restored files.
+   *
+   * @param restoredPaths Paths of the restored files and links, absolute or root-relative.
+   * @returns Why a rebuild is needed, or `undefined` when it isn't. A failed check is a reason too.
+   */
+  async findRebuildReason(restoredPaths: readonly string[]): Promise<string | undefined> {
+    try {
+      return await checkRestoredFiles(restoredPaths, this.commandRunner, this.root, this.arch);
+    } catch (error) {
+      // There is no telling whether a library needs the cache, so rebuild to be safe.
+      const message = error instanceof Error ? error.message : String(error);
+      return `the restored libraries could not be checked (${message})`;
+    }
+  }
+
+  /**
+   * Runs `ldconfig`, which restore has to do because it never fires dpkg triggers, if a restored file needs it.
+   *
+   * It takes seconds on a GitHub-hosted runner, more than the rest of a typical restore.
+   *
+   * @param restoredPaths Paths of the restored files and links, absolute or root-relative.
+   * @param skip Only report when it was needed.
+   * @throws Error when `ldconfig` fails.
+   */
+  async updateAfterRestore(restoredPaths: readonly string[], skip: boolean): Promise<void> {
+    const reason = await this.findRebuildReason(restoredPaths);
+    if (!reason) {
+      this.logger.info(
+        "Skipped ldconfig to save time: no restored library needs the shared library cache rebuilt.",
+      );
+      return;
+    }
+    if (skip) {
+      this.logger.info(
+        `Skipped ldconfig because of unsafe_skip, but the shared library cache needs a rebuild: ${reason}. ` +
+          "Programs may fail to load a restored library.",
+        { notice: true },
+      );
+      return;
+    }
+
+    const start = performance.now();
+    await this.commandRunner.run("sudo", ["ldconfig"]);
+    const seconds = ((performance.now() - start) / 1000).toFixed(1);
+    this.logger.info(
+      `Rebuilding the shared library cache (ldconfig) added ${seconds}s to this restore, because ${reason}.`,
+      { notice: true },
+    );
   }
 }
