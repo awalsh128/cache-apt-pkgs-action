@@ -43,7 +43,8 @@ Primary CI is defined in [.github/workflows/ci.yml](.github/workflows/ci.yml).
 merged into it. v2 uses two protected branches (rulesets in [.github/rulesets](.github/rulesets)):
 
 - `staging-2`: pull requests target it. Squash merge only, with a Conventional Commit title. Requires the
-  `ci-passed` and `check-branch` status checks.
+  `ci-passed` and `check-branch` status checks; [ci-status.yml](.github/workflows/ci-status.yml) posts
+  `ci-passed` from the result of the whole CI run.
 - `main-2`: nobody pushes to it. Only the Octo STS app (via `promote.yml`) fast-forwards it, so it is always
   an ancestor of `staging-2`.
 
