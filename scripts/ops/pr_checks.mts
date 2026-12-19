@@ -1,13 +1,11 @@
 #!/usr/bin/env -S node --experimental-strip-types
 
 import process from "node:process";
-import fs from "node:fs";
 import path from "node:path";
 import { defineCommand, defineOptions } from "zodline";
 import { z } from "zod";
 import {
   compareSemVer,
-  findJobsMissingFromGate,
   formatSemVer,
   isAdminActor,
   loadActionRepoData,
@@ -298,25 +296,6 @@ const PROMOTION_BRANCH = "main-2";
 /** v2 prerelease branch that pull requests target. */
 const STAGING_BRANCH = "staging-2";
 
-/** Workflow whose gate job is the required status check for releases. */
-const CI_WORKFLOW = ".github/workflows/ci.yml";
-/** Aggregate job that must wait for every other job in {@link CI_WORKFLOW}. */
-const CI_GATE_JOB = "ci-passed";
-
-/** Returns an error for each CI job that the gate job does not list in its `needs`. */
-function validateCiGateCoversAllJobs(): string[] {
-  try {
-    const content = fs.readFileSync(path.join(ROOT_DIR, CI_WORKFLOW), "utf8");
-    return findJobsMissingFromGate(content, CI_GATE_JOB).map(
-      (id) =>
-        `${CI_WORKFLOW}: job '${id}' is missing from '${CI_GATE_JOB}' needs, so its failure would not block merges or releases.`,
-    );
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return [`${CI_WORKFLOW}: unable to validate '${CI_GATE_JOB}': ${message}`];
-  }
-}
-
 const PROHIBITED_PATHS = ["docs/api", "docs/api-md"];
 
 function getProhibitedPathsChanges(): string[] {
@@ -356,8 +335,6 @@ async function runChecks(options: PrCheckOptions): Promise<string[]> {
   const errors: string[] = [];
 
   const changedPaths = getProhibitedPathsChanges();
-
-  errors.push(...validateCiGateCoversAllJobs());
 
   if (baseRef.length > 0 && headRef.length > 0) {
     if (baseRef === PROMOTION_BRANCH && headRef !== STAGING_BRANCH) {

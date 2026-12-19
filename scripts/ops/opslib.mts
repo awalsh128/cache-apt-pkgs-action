@@ -1,7 +1,6 @@
 #!/usr/bin/env -S node --experimental-strip-types
 
 import process from "node:process";
-import { parse as parseYaml } from "yaml";
 import { runCaptureOutput, tryRun } from "../devopslib.mts";
 
 export type SemVer = {
@@ -190,27 +189,4 @@ export async function isAdminActor(
 
   const payload = (await response.json()) as { permission?: string };
   return payload.permission === "admin";
-}
-
-/**
- * Lists the jobs of a workflow that its aggregate gate job does not wait for.
- *
- * A gate job such as `ci-passed` only covers the jobs in its `needs` list, so a job added without
- * being listed there can fail while the required check stays green.
- *
- * @param workflowYaml Contents of the workflow file.
- * @param gateJob Id of the aggregate job that must depend on every other job.
- * @returns Ids of the jobs missing from the gate's `needs`, or an error message when the gate job is
- *   absent. Empty when the gate covers every job.
- */
-export function findJobsMissingFromGate(workflowYaml: string, gateJob: string): string[] {
-  const workflow = parseYaml(workflowYaml) as { jobs?: Record<string, { needs?: string | string[] }> };
-  const jobs = workflow?.jobs ?? {};
-  const gate = jobs[gateJob];
-  if (!gate) {
-    throw new Error(`gate job '${gateJob}' was not found`);
-  }
-
-  const needs = new Set([gate.needs ?? []].flat());
-  return Object.keys(jobs).filter((id) => id !== gateJob && !needs.has(id));
 }

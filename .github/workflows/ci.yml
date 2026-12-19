@@ -109,6 +109,12 @@ jobs:
         shell: bash
         run: npm run check:docs
 
+      - name: Check that ci-passed waits for every job
+        shell: bash
+        run: |
+          missing=$(yq '(.jobs | keys) - .jobs."ci-passed".needs - ["ci-passed"] | join(" ")' .github/workflows/ci.yml)
+          if [ -n "$missing" ]; then echo "::error::Jobs missing from ci-passed needs: $missing"; exit 1; fi
+
   action-deps-pinned:
     runs-on: ubuntu-24.04
     needs: setup-and-cache
@@ -792,7 +798,6 @@ jobs:
   ci-passed:
     if: ${{ always() }}
     runs-on: ubuntu-24.04
-    name: "CI passed (all jobs must pass)"
     needs:
       [
         setup-and-cache,
