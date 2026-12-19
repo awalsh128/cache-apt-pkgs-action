@@ -1,5 +1,5 @@
 /**
- * The dpkg file triggers a restore runs itself, because extracting files never fires them.
+ * The dpkg file triggers and similar setup a restore runs itself, because extracting files never does.
  *
  * To add one, add a row to {@link TRIGGERS}. Its name becomes an `unsafe_skip` name.
  */
@@ -12,7 +12,7 @@ import { createPathCanonicalizer, MULTIARCH_NAMES } from "./packages.js";
 /** A program's absolute path, followed by its arguments. */
 export type TriggerCommand = readonly [program: string, ...args: string[]];
 
-/** One step dpkg would have run after putting files under a watched directory. */
+/** One step `apt install` would have run after putting files under a watched directory. */
 export interface Trigger {
   /** Name in the `unsafe_skip` input and the job log. */
   readonly name: string;
@@ -29,6 +29,32 @@ export interface Trigger {
   readonly commands: (multiarch: string, files: readonly string[]) => readonly TriggerCommand[];
   /** What goes wrong without the step, as a sentence for the log. */
   readonly consequence: string;
+  /** Absolute path the runner must have for the step to work. Without it the step is left out. */
+  readonly requires?: string;
+}
+
+/** Directory `systemd-binfmt` reads QEMU's handlers from since Ubuntu 24.04. */
+const BINFMT_CONF_DIR = "/usr/lib/binfmt.d";
+/** Directory `update-binfmts` reads handlers from. */
+const BINFMT_SUPPORT_DIR = "/usr/share/binfmts";
+
+/**
+ * Registers only the restored handlers with the kernel. Restarting either binfmt service would register them
+ * too, but `systemd-binfmt` first removes every handler, including ones other steps added.
+ */
+function binfmtCommands(files: readonly string[]): TriggerCommand[] {
+  const restored = files.map((file) => path.posix.parse(`/${file}`));
+  // By name, so that a file in /etc/binfmt.d still overrides or masks the packaged one.
+  const confNames = restored
+    .filter(({ dir, ext }) => dir === BINFMT_CONF_DIR && ext === ".conf")
+    .map(({ base }) => base);
+  const imports = restored
+    .filter(({ dir }) => dir === BINFMT_SUPPORT_DIR)
+    .map(({ base }): TriggerCommand => ["/usr/sbin/update-binfmts", "--import", base]);
+  if (confNames.length === 0) {
+    return imports;
+  }
+  return [["/usr/lib/systemd/systemd-binfmt", ...confNames], ...imports];
 }
 
 /**
@@ -127,6 +153,15 @@ export const TRIGGERS = [
     commands: (_multiarch, files) => texCommands(files),
     consequence: 'TeX may not find restored files, or fail with "I can\'t find the format file".',
   },
+  // Packages register these from `postinst`, not from a dpkg trigger.
+  {
+    name: "binfmt",
+    watchedDirs: () => [BINFMT_CONF_DIR, BINFMT_SUPPORT_DIR],
+    commands: (_multiarch, files) => binfmtCommands(files),
+    consequence: 'Programs for another architecture fail with "exec format error".',
+    // A container can't register handlers unless binfmt_misc is mounted in it.
+    requires: "/proc/sys/fs/binfmt_misc/register",
+  },
 ] as const satisfies readonly Trigger[];
 
 /** Name of a trigger in {@link TRIGGERS}. */
@@ -200,6 +235,11 @@ export class Triggers {
         continue;
       }
 
+      if (trigger.requires && !(await this.exists(trigger.requires))) {
+        this.logger.debug(`Skipped ${trigger.name}: the runner doesn't have ${trigger.requires}.`);
+        continue;
+      }
+
       const commands = await this.findRunnable(trigger.commands(multiarch, files));
       if (commands.length === 0) {
         this.logger.debug(`Skipped ${trigger.name}: the runner doesn't have its program.`);
@@ -210,6 +250,15 @@ export class Triggers {
       needed.push({ trigger, commands, reason: `the restore added /${files[0]}${others}` });
     }
     return needed;
+  }
+
+  private async exists(absolutePath: string): Promise<boolean> {
+    try {
+      await fs.access(path.join(this.root, absolutePath));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private async findRunnable(commands: readonly TriggerCommand[]): Promise<TriggerCommand[]> {

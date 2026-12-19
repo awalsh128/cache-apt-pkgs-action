@@ -18,6 +18,8 @@ The action caches a package as a set of files. Some packages need more than that
     and GNOME programs read.
   - It rebuilds the TeX file lists, font maps and formats, without which LaTeX stops with "I can't find the
     format file".
+  - It registers restored `binfmt_misc` handlers, such as the ones `qemu-user-static` uses to run programs for
+    another architecture, see [#44](https://github.com/awalsh128/cache-apt-pkgs-action/issues/44).
   - [`unsafe_skip`](../README.md#unsafe-skip) turns any of them off to save time, and can break the restored
     packages.
 - The Debian package database is not updated, so `dpkg -s` reports a restored package as not installed. Other

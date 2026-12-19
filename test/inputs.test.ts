@@ -19,7 +19,7 @@ describe("parseSkipSteps", () => {
 
   it("unknown names throws an error with them and every valid name", () => {
     expect(() => parseSkipSteps("ldconfig typo all other")).toThrow(
-      "unknown names: typo, other. Valid names are: all, alternatives, ldconfig, glib-compile-schemas, gdk-pixbuf-query-loaders, gio-querymodules, tex.",
+      "unknown names: typo, other. Valid names are: all, alternatives, ldconfig, glib-compile-schemas, gdk-pixbuf-query-loaders, gio-querymodules, tex, binfmt.",
     );
   });
 });
