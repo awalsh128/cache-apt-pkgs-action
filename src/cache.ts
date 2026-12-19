@@ -8,6 +8,7 @@ import { ActionPackageNames, findInstallScript } from "./packages.js";
 import type { LinkerCache } from "./linker-cache.js";
 import { Manifest, ManifestEntry } from "./manifest.js";
 import type { SkippableStep } from "./inputs.js";
+import type { Triggers } from "./triggers.js";
 import { Alternative, CommandRunner, PackageManager, PackageName } from "ts-apt";
 
 export const CACHE_DEFAULT_DIRNAME = "cache-apt-pkgs";
@@ -159,6 +160,9 @@ export class CacheKey {
 /** The part of {@link LinkerCache} a restore uses, so a test can pass a fake. */
 type RestoredLinkerCache = Pick<LinkerCache, "updateAfterRestore">;
 
+/** The part of {@link Triggers} a restore uses, so a test can pass a fake. */
+type RestoredTriggers = Pick<Triggers, "runAfterRestore">;
+
 /**
  * Computes action cache path and cache keys for package sets.
  */
@@ -169,17 +173,20 @@ export class Cache {
   private readonly logger: winston.Logger;
   private readonly commandRunner: CommandRunner;
   private readonly linkerCache: RestoredLinkerCache;
+  private readonly triggers: RestoredTriggers;
 
   constructor(
     commandRunner: CommandRunner,
     logger: winston.Logger,
     cacheDir: string,
     linkerCache: RestoredLinkerCache,
+    triggers: RestoredTriggers,
   ) {
     this.path = resolveCacheDir(cacheDir);
     this.commandRunner = commandRunner;
     this.logger = logger;
     this.linkerCache = linkerCache;
+    this.triggers = triggers;
   }
 
   /**
@@ -348,6 +355,7 @@ export class Cache {
         ...(skipAlternatives ? [] : alternativeLinks(alternatives)),
       ];
       await this.linkerCache.updateAfterRestore(restoredPaths, skipSteps.includes("ldconfig"));
+      await this.triggers.runAfterRestore(restoredPaths, skipSteps);
     }
   }
 

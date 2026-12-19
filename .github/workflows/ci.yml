@@ -761,6 +761,63 @@ jobs:
           pdftk --version
         shell: bash
 
+  triggers_install:
+    runs-on: ubuntu-24.04
+    needs: [setup-and-cache]
+    name: "Packages that need dpkg triggers, install phase."
+    steps:
+      - *checkout_actions
+      - uses: ./.github/actions/integration-setup
+      - uses: ./
+        with: &triggers_inputs # A GSettings schema, a GDK pixbuf loader and a GIO module.
+          packages: dconf-editor webp-pixbuf-loader gvfs
+          version: ${{ github.run_id }}-${{ github.run_attempt }}-triggers
+          debug: ${{ env.DEBUG }}
+
+  # Each package is useless or unlisted until its trigger runs, and a restore only extracts files.
+  triggers_restore:
+    runs-on: ubuntu-24.04
+    needs: [triggers_install]
+    name: "Packages that need dpkg triggers, restore phase."
+    steps:
+      - *checkout_actions
+      - uses: ./.github/actions/integration-setup
+      # If the runner image ships one of the packages, this job can't tell a restore from the image.
+      - name: Require that the runner image doesn't already have the packages
+        run: |
+          for package in dconf-editor webp-pixbuf-loader gvfs; do
+            if dpkg -s "$package" >/dev/null 2>&1; then
+              echo "::error::$package is already installed on this runner image, so this job proves nothing."
+              exit 1
+            fi
+          done
+        shell: bash
+      - name: Execute
+        id: execute
+        uses: ./
+        with: *triggers_inputs
+      - *verify_cache_hit
+      - name: Verify the GSettings schema is compiled
+        run: gsettings list-keys ca.desrt.dconf-editor.Settings
+        shell: bash
+      - name: Verify GDK pixbuf loads a WebP image
+        run: |
+          set -euo pipefail
+          echo "UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==" | base64 --decode > "$RUNNER_TEMP/pixel.webp"
+          python3 - "$RUNNER_TEMP/pixel.webp" <<'EOF'
+          import ctypes, sys
+
+          pixbuf = ctypes.CDLL("libgdk_pixbuf-2.0.so.0")
+          pixbuf.gdk_pixbuf_new_from_file.restype = ctypes.c_void_p
+          if not pixbuf.gdk_pixbuf_new_from_file(sys.argv[1].encode(), None):
+              sys.exit("GDK pixbuf could not load the WebP image.")
+          EOF
+        shell: bash
+      # GLib loads an unlisted module anyway, so the cache entry is all the trigger adds.
+      - name: Verify the GIO module cache lists the module
+        run: grep -F libgvfsdbus.so /usr/lib/x86_64-linux-gnu/gio/modules/giomodule.cache
+        shell: bash
+
   multi_arch_cache_key:
     runs-on: ubuntu-24.04
     needs: [setup-and-cache]

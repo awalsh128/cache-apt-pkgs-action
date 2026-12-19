@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import type * as winston from "winston";
 import type { CommandRunner } from "ts-apt";
-import { createPathCanonicalizer } from "./packages.js";
+import { createPathCanonicalizer, MULTIARCH_NAMES } from "./packages.js";
 
 /** Config file that lists the directories `ldconfig` indexes, besides the system ones. */
 const LINKER_CONFIG_PATH = "/etc/ld.so.conf";
@@ -20,18 +20,11 @@ const VERSIONED_LIBRARY_PATTERN = /\.so\.\d/;
 const FULL_VERSION_LIBRARY_PATTERN = /\.so\.\d+\.\d/;
 
 /**
- * Debian multiarch directory name for each Node.js architecture a runner can have.
+ * Directories the loader searches for a library that the linker cache doesn't list.
  *
- * On any other architecture only `/lib` and `/usr/lib` count as system directories, so the linker cache is
- * rebuilt more often than needed, never less.
+ * On an architecture without a multiarch name only `/lib` and `/usr/lib` count, so the linker cache is rebuilt
+ * more often than needed, never less.
  */
-const MULTIARCH_NAMES: Partial<Record<NodeJS.Architecture, string>> = {
-  arm: "arm-linux-gnueabihf",
-  arm64: "aarch64-linux-gnu",
-  x64: "x86_64-linux-gnu",
-};
-
-/** Directories the loader searches for a library that the linker cache doesn't list. */
 function systemLibraryDirs(arch: NodeJS.Architecture): string[] {
   const multiarch = MULTIARCH_NAMES[arch];
   return ["/lib", "/usr/lib", ...(multiarch ? [`/lib/${multiarch}`, `/usr/lib/${multiarch}`] : [])];

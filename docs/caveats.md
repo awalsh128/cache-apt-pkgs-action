@@ -6,7 +6,7 @@ Things that can surprise you when a package comes back from the cache.
 
 The action caches a package as a set of files. Some packages need more than that after the files are back.
 
-- A restore only extracts files. Two things that `apt install` does afterwards are handled for you:
+- A restore only extracts files. Some things that `apt install` does afterwards are handled for you:
   - The action registers again the `update-alternatives` entries each package created (e.g.
     `/usr/bin/identify`), see [#260](https://github.com/awalsh128/cache-apt-pkgs-action/issues/260). Missing
     directories for their links are created first, see
@@ -14,10 +14,12 @@ The action caches a package as a set of files. Some packages need more than that
   - It runs `ldconfig` when a restored file needs it, so programs find the restored libraries. This can take
     several seconds, so a notice on the run says why it ran and how long it took. Libraries in the system
     directories (e.g. `/usr/lib/x86_64-linux-gnu`) are usually found without it, so most restores skip it.
-  - [`unsafe_skip`](../README.md#unsafe-skip) turns either one off to save time, and can break the restored
+  - It compiles restored GSettings schemas and rebuilds the GDK pixbuf loader and GIO module caches, which GTK
+    and GNOME programs read.
+  - [`unsafe_skip`](../README.md#unsafe-skip) turns any of them off to save time, and can break the restored
     packages.
 - The Debian package database is not updated, so `dpkg -s` reports a restored package as not installed. Other
-  triggers do not run either. A command or library that depends on those can be missing. I don't plan to
+  dpkg triggers do not run either. A command or library that depends on those can be missing. I don't plan to
   change this unless it breaks something for someone. If it does for you, please comment on
   [#259](https://github.com/awalsh128/cache-apt-pkgs-action/issues/259) with the package and a link to the
   run.

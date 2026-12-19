@@ -126,6 +126,14 @@ at archive.ubuntu.com instead of the Azure mirror.
 Use a YAML anchor in ci.yml only when it makes the file shorter. Jobs that must share a cache entry, such as
 an install and restore pair, alias one `with:` block so their inputs can't drift.
 
+## Adding A Restore Trigger
+
+A restore extracts files, so dpkg's file triggers never fire. To run one, add a row to `TRIGGERS` in
+[src/triggers.ts](src/triggers.ts): its `unsafe_skip` name, the watched directories from
+`/var/lib/dpkg/triggers/File`, the commands, and what breaks without it. Then add the name to the
+`unsafe_skip` description in [action.yml](action.yml) and the README table, with the time it takes in CI, and
+add a package that needs it to the trigger jobs in ci.yml.
+
 ## Operational Concerns
 
 - Node.js baseline is managed in [package.json](package.json) engines.
