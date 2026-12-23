@@ -1,4 +1,4 @@
-## 6) Owned Dependency Chain
+# Owned Dependency Chain
 
 These `awalsh128` repos depend on each other. Check this chain before a breaking change, a major release, or a
 Node, `@actions/core` or `winston` upgrade.
