@@ -53,7 +53,8 @@ merged into it. v2 uses two protected branches (rulesets in [.github/rulesets](.
 Flow:
 
 1. Open a PR to `staging-2`. [pr.yml](.github/workflows/pr.yml) and
-   [scripts/ops/pr_checks.mts](scripts/ops/pr_checks.mts) enforce branch policy and action pinning.
+   [scripts/ops/pr_checks.mts](scripts/ops/pr_checks.mts) enforce branch policy and action pinning. Pull
+   requests from forks run the same checks on their own head commit, with a read-only token.
 2. After the squash merge, [ci.yml](.github/workflows/ci.yml) runs on `staging-2`, and again on `main-2` after
    each promotion. When CI passes, [release-candidate.yml](.github/workflows/release-candidate.yml) starts
    `release.yml`, which tags a release candidate (`vX.Y.Z-rc.N`) if the commits since the last release call
