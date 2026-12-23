@@ -124,6 +124,22 @@ describe("packages", () => {
       ]);
     });
 
+    it("fromInput unpinned packages after a pinned version keeps each package", () => {
+      const result = ActionPackageNames.fromInput("xdot=1.2-2 graphviz jq");
+
+      expect(result.toArray()).toEqual([
+        createPackageName("graphviz"),
+        createPackageName("jq"),
+        createPackageName("xdot", "1.2-2"),
+      ]);
+    });
+
+    it("fromInput architecture after a pinned version applies it to that package", () => {
+      const result = ActionPackageNames.fromInput("test-package=1.0 amd64");
+
+      expect(result.toArray()).toEqual([createPackageName("test-package", "1.0", "amd64")]);
+    });
+
     it("fromInput version without package name ignores the token", () => {
       const result = ActionPackageNames.fromInput("=1.0.0 curl");
 
