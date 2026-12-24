@@ -9,6 +9,9 @@ import type * as winston from "winston";
 import type { CommandRunner } from "ts-apt";
 import { createPathCanonicalizer, MULTIARCH_NAMES } from "./packages.js";
 
+/** Disables the command runner's default timeout for long-running trigger commands. */
+const NO_TIMEOUT_MS = -1;
+
 /** A program's absolute path, followed by its arguments. */
 export type TriggerCommand = readonly [program: string, ...args: string[]];
 
@@ -289,7 +292,7 @@ export class Triggers {
 
     const start = performance.now();
     for (const command of commands) {
-      await this.commandRunner.run("sudo", [...command]);
+      await this.commandRunner.run("sudo", [...command], { timeoutMs: NO_TIMEOUT_MS });
     }
 
     const seconds = ((performance.now() - start) / 1000).toFixed(1);
