@@ -158,6 +158,36 @@ export async function findInstallScript(
   return path.join(scriptsDir, candidate);
 }
 
+/**
+ * Debian architectures a package can be requested for: the release and ports architectures of Debian and
+ * Ubuntu, plus `all`. `dpkg-architecture -L` lists many more, but no archive publishes packages for them.
+ */
+const DEBIAN_ARCHITECTURES: ReadonlySet<string> = new Set([
+  "all",
+  "alpha",
+  "amd64",
+  "arm64",
+  "armel",
+  "armhf",
+  "hppa",
+  "hurd-amd64",
+  "hurd-i386",
+  "i386",
+  "ia64",
+  "loong64",
+  "m68k",
+  "mips64el",
+  "mipsel",
+  "powerpc",
+  "ppc64",
+  "ppc64el",
+  "riscv64",
+  "s390x",
+  "sh4",
+  "sparc64",
+  "x32",
+]);
+
 /** Parsed JSON form of one requested package. */
 interface PackageNameJson {
   readonly name: string;
@@ -172,6 +202,15 @@ export class ActionPackageNames {
     this.items = items.sort((a, b) => a.compareTo(b));
   }
 
+  /**
+   * Parses the `packages` input, a list separated by spaces, commas or newlines.
+   *
+   * Each entry is `name[:arch][=version]`. An architecture can also follow a pinned version as its own
+   * entry (e.g. `curl=8.5.0 amd64`). Entries that can't be read are skipped.
+   *
+   * @param serializedPackageNames Raw value of the input.
+   * @returns The requested packages, sorted.
+   */
   static fromInput(serializedPackageNames: string): ActionPackageNames {
     const tokens = serializedPackageNames
       .replace(/[,\\\n]/g, " ")
@@ -204,8 +243,9 @@ export class ActionPackageNames {
           const split = splitNameArch(namePart.trim());
           let arch = split.arch;
 
-          if (arch === undefined && next !== undefined && !next.includes("=") && next.trim() !== "") {
-            arch = next.trim();
+          // Any other entry after a pinned version is the next package.
+          if (arch === undefined && next !== undefined && DEBIAN_ARCHITECTURES.has(next)) {
+            arch = next;
             index += 1;
           }
 
