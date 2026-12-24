@@ -13,7 +13,11 @@ import { ActionPackageNames, buildFileList, ownedAlternatives } from "./packages
 import type { ActionInputs, EmptyPackageBehavior } from "./inputs.js";
 import type { ActionsLogger } from "@awalsh128/winston-github-actions";
 
-const FORCE_UPDATE_INCREMENT = "1";
+/**
+ * Raised to stop every existing cache from matching, when caches saved by an earlier release restore
+ * wrongly. "2": caches saved before issue #367 was fixed lack the directories packages ship empty.
+ */
+const FORCE_UPDATE_INCREMENT = "2";
 
 const EMPTY_PACKAGES_MESSAGE = "Packages argument is empty.";
 

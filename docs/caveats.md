@@ -13,8 +13,8 @@ The action caches a package as a set of files. Some packages need more than that
     [#336](https://github.com/awalsh128/cache-apt-pkgs-action/issues/336).
   - The directories a package ships empty come back too, since its `postinst` may write to one (e.g.
     `/var/lib/ca-certificates-java`), see
-    [#367](https://github.com/awalsh128/cache-apt-pkgs-action/issues/367). A cache saved before that fix
-    doesn't hold them: change `version` to save a new one.
+    [#367](https://github.com/awalsh128/cache-apt-pkgs-action/issues/367). Caches saved before that fix don't
+    hold them, so the fix changed the cache key: the first run after it saves a new cache.
   - It runs `ldconfig` when a restored file needs it, so programs find the restored libraries. This can take
     several seconds, so a notice on the run says why it ran and how long it took. Libraries in the system
     directories (e.g. `/usr/lib/x86_64-linux-gnu`) are usually found without it, so most restores skip it.

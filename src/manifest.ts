@@ -28,7 +28,7 @@ export class ManifestEntry {
   /**
    * Files, links and empty directories installed by the package, relative to `/` (no leading slash) so
    * they can be passed straight to tar. Sorted for stable output. Empty for packages without files (e.g.
-   * metapackages), which get no archive. Caches saved before issue #367 was fixed list no directories.
+   * metapackages), which get no archive.
    */
   readonly filepaths: string[];
   /**
