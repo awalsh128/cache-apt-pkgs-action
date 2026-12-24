@@ -42,7 +42,8 @@ jobs:
         name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          # By SHA: a fork's branch name doesn't exist here, or names one of our own branches.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - &setup
         name: Setup
