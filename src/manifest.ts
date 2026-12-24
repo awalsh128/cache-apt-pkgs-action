@@ -26,9 +26,9 @@ export class ManifestEntry {
   /** Installed package, with the version and arch apt resolved. */
   readonly packageName: PackageName;
   /**
-   * Files installed by the package, relative to `/` (no leading slash) so they
-   * can be passed straight to tar. Sorted for stable output. Empty for
-   * packages without files (e.g. metapackages), which get no archive.
+   * Files, links and empty directories installed by the package, relative to `/` (no leading slash) so
+   * they can be passed straight to tar. Sorted for stable output. Empty for packages without files (e.g.
+   * metapackages), which get no archive.
    */
   readonly filepaths: string[];
   /**
@@ -40,7 +40,7 @@ export class ManifestEntry {
 
   /**
    * @param packageName Installed package.
-   * @param filepaths Root-relative file paths; copied and sorted.
+   * @param filepaths Root-relative paths of the files, links and empty directories; copied and sorted.
    * @param alternatives Alternatives the package registered; copied.
    */
   constructor(packageName: PackageName, filepaths: string[], alternatives: readonly Alternative[] = []) {

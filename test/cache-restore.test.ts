@@ -439,6 +439,26 @@ describe("Cache", () => {
     expect(calls.created).toEqual(INSTALL_ORDER.map((pkg) => [archivePath(pkg), filesOf(pkg)]));
   });
 
+  // Regression: awalsh128/cache-apt-pkgs-action#367. A listed directory can hold files the package doesn't
+  // own, which tar would archive with it unless told not to descend.
+  it("archiveAndSave packages with files archives listed directories without their contents", async () => {
+    const run = recordTar({ created: [], extracted: [] });
+    const cache = new Cache(
+      { run } as never,
+      winston.createLogger({ silent: true }),
+      CACHE_DEFAULT_DIRNAME,
+      fakeLinkerCache(),
+      fakeTriggers()
+    );
+
+    await cache.archiveAndSave(MANIFEST);
+
+    const createCalls = run.mock.calls.filter(([, args]) => args?.includes("--create"));
+    expect(createCalls.map(([, args]) => args?.includes("--no-recursion"))).toEqual(
+      INSTALL_ORDER.map(() => true)
+    );
+  });
+
   // Regression: awalsh128/cache-apt-pkgs-action#334
   it("archiveAndSave packages with files runs the per-package commands at debug log level", async () => {
     const run = recordTar({ created: [], extracted: [] });
