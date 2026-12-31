@@ -31,7 +31,7 @@ function user_run_as {
 # Sets USER_TARGET and USER_TARGET_HOME: TARGET_USER if set, else the user who ran sudo, else the current
 # user. Pass --reject-root to refuse root as the target.
 function user_resolve_target {
-  USER_TARGET="${TARGET_USER:-${SUDO_USER:-$USER}}"
+  USER_TARGET="${TARGET_USER:-${SUDO_USER:-${USER:-$(id -un)}}}"
   if [[ "${1:-}" == "--reject-root" && "$USER_TARGET" == "root" ]]; then
     console_die "Run as a normal user (with sudo access), or set TARGET_USER to a non-root account."
   fi
