@@ -12,57 +12,53 @@
 # Run it with `gh` logged in as an admin of the repository, after the pipeline files are on main-2.
 set -euo pipefail
 
-dry_run=false
+# shellcheck source=../lib/scripts-common/all.sh
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/scripts-common/all.sh"
+
 repo=""
 environment="release"
 while getopts "nr:e:h" opt; do
   case "$opt" in
-    n) dry_run=true ;;
+    n) export DRY_RUN=1 ;;
     r) repo="$OPTARG" ;;
     e) environment="$OPTARG" ;;
-    *) sed -n '2,12p' "$0"; exit 1 ;;
+    *) usage_from_header; exit 1 ;;
   esac
 done
-repo="${repo:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
+repo="${repo:-$(gh_current_repo)}"
 branches=(main-2 staging-2)
-
-step() { printf '\n==> %s\n' "$*"; }
-run() {
-  echo "+ $*"
-  "$dry_run" || "$@"
-}
 
 echo "Repository: $repo"
 app_id="$(gh api /apps/octo-sts --jq .id)"
 
-step "Branch staging-2"
+console_step "Branch staging-2"
 if gh api "repos/$repo/branches/staging-2" --silent 2>/dev/null; then
   echo "staging-2 exists."
 else
   main_sha="$(gh api "repos/$repo/git/ref/heads/main-2" --jq .object.sha)"
-  run gh api -X POST "repos/$repo/git/refs" -f ref=refs/heads/staging-2 -f sha="$main_sha" --silent
+  dryrun_run gh api -X POST "repos/$repo/git/refs" -f ref=refs/heads/staging-2 -f sha="$main_sha" --silent
 fi
 
-step "Default branch staging-2"
-run gh repo edit "$repo" --default-branch staging-2
+console_step "Default branch staging-2"
+dryrun_run gh repo edit "$repo" --default-branch staging-2
 default_branch="staging-2"
 
-step "Environment '$environment' (${branches[*]} only)"
-run gh api -X PUT "repos/$repo/environments/$environment" \
-  -F deployment_branch_policy[protected_branches]=false \
-  -F deployment_branch_policy[custom_branch_policies]=true --silent
+console_step "Environment '$environment' (${branches[*]} only)"
+dryrun_run gh api -X PUT "repos/$repo/environments/$environment" \
+  -F 'deployment_branch_policy[protected_branches]=false' \
+  -F 'deployment_branch_policy[custom_branch_policies]=true' --silent
 existing="$(gh api "repos/$repo/environments/$environment/deployment-branch-policies" \
   --jq '.branch_policies[].name' 2>/dev/null || true)"
 for branch in "${branches[@]}"; do
   if grep -qx "$branch" <<<"$existing"; then
     echo "$branch is already allowed."
   else
-    run gh api -X POST "repos/$repo/environments/$environment/deployment-branch-policies" \
+    dryrun_run gh api -X POST "repos/$repo/environments/$environment/deployment-branch-policies" \
       -f name="$branch" -f type=branch --silent
   fi
 done
 
-step "Octo STS trust policies on $default_branch"
+console_step "Octo STS trust policies on $default_branch"
 for file in .github/chainguard/*.sts.yaml; do
   if gh api "repos/$repo/contents/$file?ref=$default_branch" --silent 2>/dev/null; then
     echo "ok       $file"
@@ -71,7 +67,7 @@ for file in .github/chainguard/*.sts.yaml; do
   fi
 done
 
-step "Rulesets (Octo STS app $app_id may bypass the main-2 and tag rulesets)"
+console_step "Rulesets (Octo STS app $app_id may bypass the main-2 and tag rulesets)"
 for file in .github/rulesets/*.json; do
   name="$(jq -r .name "$file")"
   body="$(jq --argjson id "$app_id" \
@@ -79,11 +75,12 @@ for file in .github/rulesets/*.json; do
   id="$(gh api "repos/$repo/rulesets" --jq ".[] | select(.name == \"$name\") | .id")"
   if [[ -n "$id" ]]; then
     echo "+ update ruleset '$name' ($id)"
-    "$dry_run" || gh api -X PUT "repos/$repo/rulesets/$id" --input - <<<"$body" >/dev/null
+    dryrun_enabled || gh api -X PUT "repos/$repo/rulesets/$id" --input - <<<"$body" >/dev/null
   else
     echo "+ create ruleset '$name'"
-    "$dry_run" || gh api -X POST "repos/$repo/rulesets" --input - <<<"$body" >/dev/null
+    dryrun_enabled || gh api -X POST "repos/$repo/rulesets" --input - <<<"$body" >/dev/null
   fi
 done
 
-printf '\n[MANUAL] Install the Octo STS app on %s (Only select repositories):\n         https://github.com/apps/octo-sts\n' "$repo"
+console_manual "Install the Octo STS app on $repo (Only select repositories):"
+echo "         https://github.com/apps/octo-sts"

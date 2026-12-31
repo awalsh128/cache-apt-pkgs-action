@@ -15,7 +15,7 @@ import {
   run,
   runCaptureOutput,
   tryRun,
-} from "../devopslib.mts";
+} from "../lib/devopslib.mts";
 
 type BranchName = string;
 

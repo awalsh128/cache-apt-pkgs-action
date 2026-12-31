@@ -12,7 +12,11 @@
 # built on it, so it keeps every earlier release in its history.
 set -euo pipefail
 
-branch="$(git symbolic-ref --short HEAD)" # Fails on a detached HEAD, which this can't repair.
+# shellcheck source=../lib/scripts-common/all.sh
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/scripts-common/all.sh"
+
+# A detached HEAD has no branch to move, which this can't repair.
+branch="$(git_current_branch)" || console_die "HEAD is detached; check out the release branch first."
 
 # Release commits are made by release.config.ts with this exact subject and are on no branch.
 unreachable=()
@@ -23,7 +27,7 @@ while read -r tag; do
 done < <(git tag --list 'v[0-9]*' --no-merged HEAD)
 
 if ((${#unreachable[@]} == 0)); then
-  echo "No release tag is missing from HEAD's history."
+  console_info "No release tag is missing from HEAD's history."
   exit 0
 fi
 
@@ -40,4 +44,4 @@ merge="$(
     git commit-tree 'HEAD^{tree}' "${parents[@]}" -m "chore: attach earlier releases [skip ci]"
 )"
 git update-ref "refs/heads/$branch" "$merge"
-echo "Attached ${#unreachable[@]} earlier release(s) (${unreachable[*]}) to $branch at $merge"
+console_info "Attached ${#unreachable[@]} earlier release(s) (${unreachable[*]}) to $branch at $merge"
