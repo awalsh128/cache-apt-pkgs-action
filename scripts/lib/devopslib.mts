@@ -28,7 +28,7 @@ export class Paths {
   }
 
   repoRootDir() {
-    return path.resolve(this.scriptDir(), "..");
+    return path.resolve(this.scriptDir(), "../..");
   }
 }
 

@@ -122,6 +122,10 @@ Repository scripts are grouped under [scripts/dev](scripts/dev), [scripts/ops](s
 - [gh-sync.mts](scripts/repo-settings/gh-sync.mts): synchronizes repository settings, rulesets, variables, and
   tags JSON. **These are not for source control** since they leak information.
 
+Code shared between scripts lives in [scripts/lib](scripts/lib). The TypeScript scripts import
+[devopslib.mts](scripts/lib/devopslib.mts) (logging, running commands, the CLI wrapper) and
+[opslib.mts](scripts/lib/opslib.mts) (action versions and refs).
+
 The Bash scripts source shared helpers (console output, command checks, dry runs, git and gh lookups) from
 [scripts/lib/scripts-common](scripts/lib/scripts-common), a vendored copy of
 [scripts-common](https://github.com/awalsh128/scripts-common) pinned in its `VERSION` file. Don't edit it by

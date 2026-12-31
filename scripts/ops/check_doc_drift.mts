@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
-import { fail, logSuccess, ROOT_DIR, runMain } from "../devopslib.mts";
+import { fail, logSuccess, ROOT_DIR, runMain } from "../lib/devopslib.mts";
 
 const DOCS = ["AGENTS.md", "CONTRIBUTING.md", "README.md"];
 const NPM_RUN_PATTERN = /npm run (?:-s )?([\w:-]+)/g;

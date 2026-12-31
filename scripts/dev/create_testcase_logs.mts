@@ -5,7 +5,7 @@ import { spawn } from "child_process";
 import { mkdir, writeFile } from "fs/promises";
 import { dirname, resolve } from "path";
 import process from "process";
-import { ROOT_DIR, fail, logInfo, logSuccess } from "../devopslib.mts";
+import { ROOT_DIR, fail, logInfo, logSuccess } from "../lib/devopslib.mts";
 
 type LogResult = {
   cmdLine: string;

@@ -12,7 +12,7 @@ import {
   parseActionRepoSlug,
   resolveActionRefSha,
   SHA_PIN_PATTERN,
-} from "./opslib.mts";
+} from "../lib/opslib.mts";
 import {
   createCliConfig,
   fail,
@@ -25,7 +25,7 @@ import {
   runMain,
   runCaptureOutput,
   tryRun,
-} from "../devopslib.mts";
+} from "../lib/devopslib.mts";
 
 type PrCheckOptions = {
   baseRef: string;

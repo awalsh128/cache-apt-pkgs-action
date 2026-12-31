@@ -19,7 +19,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { fail, logError, logSuccess, readJsonFile, ROOT_DIR, runMain, usage } from "../devopslib.mts";
+import { fail, logError, logSuccess, readJsonFile, ROOT_DIR, runMain, usage } from "../lib/devopslib.mts";
 
 const SHA_PIN_PATTERN = /#([0-9a-f]{40})$/;
 /** Exact semver version, optionally prerelease; rejects ranges and tags. */
