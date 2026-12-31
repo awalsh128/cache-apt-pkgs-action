@@ -19,6 +19,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/dryrun.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/prompt.sh"
 # shellcheck source=retry.sh
 source "$(dirname "${BASH_SOURCE[0]}")/retry.sh"
+# shellcheck source=download.sh
+source "$(dirname "${BASH_SOURCE[0]}")/download.sh"
 # shellcheck source=usage.sh
 source "$(dirname "${BASH_SOURCE[0]}")/usage.sh"
 # shellcheck source=apt.sh

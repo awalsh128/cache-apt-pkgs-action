@@ -130,7 +130,8 @@ The Bash scripts source shared helpers (console output, command checks, dry runs
 [scripts/lib/scripts-common](scripts/lib/scripts-common), a vendored copy of
 [scripts-common](https://github.com/awalsh128/scripts-common) pinned in its `VERSION` file. Don't edit it by
 hand: run `scripts/lib/scripts-common/update.sh` (optionally `--ref <tag or commit>`) and commit the result.
-It is excluded from Prettier and the VS Code ShellCheck extension.
+To see whether an update is available without installing it, add `--check`: it exits 0 when the copy is
+current and 3 when it is behind. The copy is excluded from Prettier and the VS Code ShellCheck extension.
 
 ## Integration Test Notes
 

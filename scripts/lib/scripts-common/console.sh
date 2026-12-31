@@ -23,6 +23,7 @@ function _console_print {
   fi
 }
 
+# Prints a timestamped progress message to stdout.
 function console_info {
   _console_print 1 "$_CONSOLE_GREEN" "[$(date +%H:%M:%S)] $*"
 }
@@ -32,6 +33,7 @@ function console_note {
   _console_print 1 "$_CONSOLE_YELLOW" "[$(date +%H:%M:%S)] $*"
 }
 
+# Prints a timestamped error to stderr.
 function console_error {
   _console_print 2 "$_CONSOLE_RED" "[$(date +%H:%M:%S)] $*"
 }
