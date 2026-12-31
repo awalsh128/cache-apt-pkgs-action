@@ -74,23 +74,25 @@ describe("Triggers", () => {
     fs.writeFileSync(path.join(root, programPath), "", { mode: 0o755 });
   }
 
-  /** Runs the triggers and returns the commands run under sudo and the info log. */
+  /** Runs the triggers and returns the commands and timeouts used under sudo, and the info log. */
   async function runTriggers(
     restoredPaths: string[],
     skipNames: string[] = [],
     arch: NodeJS.Architecture = "x64"
   ) {
     const commands: string[][] = [];
+    const timeouts: Array<number | undefined> = [];
     const commandRunner: CommandRunner = {
-      run: async (_command, args = []) => {
+      run: async (_command, args = [], options) => {
         commands.push([...args]);
+        timeouts.push(options?.timeoutMs);
         return { cmdLine: "", stdout: "", stderr: "", exitCode: 0 };
       },
     };
     const logger = winston.createLogger({ silent: true });
     const info = vi.spyOn(logger, "info");
     await new Triggers(commandRunner, logger, root, arch).runAfterRestore(restoredPaths, skipNames);
-    return { commands, info };
+    return { commands, timeouts, info };
   }
 
   it.each([
@@ -140,6 +142,13 @@ describe("Triggers", () => {
     const { commands } = await runTriggers(restoredPaths);
 
     expect(commands).toEqual(expected);
+  });
+
+  it("runAfterRestore disables the command timeout for trigger commands", async () => {
+    // Regression: #368
+    const { timeouts } = await runTriggers([TEX_FORMAT_FILE]);
+
+    expect(timeouts).toEqual(FORMAT_COMMANDS.map(() => -1));
   });
 
   it.each([

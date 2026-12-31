@@ -30,7 +30,16 @@ import {
 type PrCheckOptions = {
   baseRef: string;
   headRef: string;
+  headSha: string;
   allowAdminBypass: boolean;
+};
+
+/** The two sides of a pull request. */
+export type PrRefs = {
+  baseRef: string;
+  headRef: string;
+  /** Head commit, or empty to use `headRef` from origin, which can't find a fork's branch. */
+  headSha: string;
 };
 
 type ActionUse = {
@@ -62,13 +71,16 @@ function runGitNameOnly(args: string[], cwd: string): string[] {
     .filter((line) => line.length > 0);
 }
 
-function tryGit(args: string[]): {
+function tryGit(
+  args: string[],
+  rootDir: string
+): {
   ok: boolean;
   stdout: string;
   stderr: string;
 } {
   const result = tryRun("git", args, {
-    cwd: ROOT_DIR,
+    cwd: rootDir,
     stdio: "pipe",
   });
 
@@ -180,10 +192,10 @@ function findActionRefChanges(
   return changes;
 }
 
-function getChangedWorkflowYamlFiles(diffRange: string): string[] {
+function getChangedWorkflowYamlFiles(diffRange: string, rootDir: string): string[] {
   const files = runGitNameOnly(
     ["diff", "--name-only", "--diff-filter=ACMR", diffRange, "--", ".github/workflows", ".github/actions"],
-    ROOT_DIR
+    rootDir
   );
 
   return files.filter((filePath) => {
@@ -192,8 +204,8 @@ function getChangedWorkflowYamlFiles(diffRange: string): string[] {
   });
 }
 
-function getFileContentAtRef(ref: string, filePath: string): string | null {
-  const result = tryGit(["show", `${ref}:${filePath}`]);
+function getFileContentAtRef(ref: string, filePath: string, rootDir: string): string | null {
+  const result = tryGit(["show", `${ref}:${filePath}`], rootDir);
   if (!result.ok) {
     return null;
   }
@@ -201,30 +213,35 @@ function getFileContentAtRef(ref: string, filePath: string): string | null {
   return result.stdout;
 }
 
-function validateModifiedActionRefs(baseRef: string, headRef: string): string[] {
+/** Returns the problems in the action references that a pull request adds or changes. */
+export function validateModifiedActionRefs(
+  { baseRef, headRef, headSha }: PrRefs,
+  rootDir = ROOT_DIR
+): string[] {
   const errors: string[] = [];
   const warnings: string[] = [];
 
-  const fetched = tryGit(["fetch", "--no-tags", "--depth=200", "origin", baseRef, headRef]);
+  const headTarget = headSha || headRef;
+  const fetched = tryGit(["fetch", "--no-tags", "--depth=200", "origin", baseRef, headTarget], rootDir);
   if (!fetched.ok) {
     errors.push(
-      `Unable to fetch refs for action pin checks (${baseRef}, ${headRef}): ${fetched.stderr || "unknown error"}`
+      `Unable to fetch refs for action pin checks (${baseRef}, ${headTarget}): ${fetched.stderr || "unknown error"}`
     );
     return errors;
   }
 
   const baseRemoteRef = `origin/${baseRef}`;
-  const headRemoteRef = `origin/${headRef}`;
-  const diffRange = `${baseRemoteRef}...${headRemoteRef}`;
-  const changedFiles = getChangedWorkflowYamlFiles(diffRange);
+  const headRevision = headSha || `origin/${headRef}`;
+  const diffRange = `${baseRemoteRef}...${headRevision}`;
+  const changedFiles = getChangedWorkflowYamlFiles(diffRange, rootDir);
   if (changedFiles.length === 0) {
     return errors;
   }
 
   const actionRefChanges: ActionRefChange[] = [];
   for (const filePath of changedFiles) {
-    const previousContent = getFileContentAtRef(baseRemoteRef, filePath) ?? "";
-    const currentContent = getFileContentAtRef(headRemoteRef, filePath);
+    const previousContent = getFileContentAtRef(baseRemoteRef, filePath, rootDir) ?? "";
+    const currentContent = getFileContentAtRef(headRevision, filePath, rootDir);
     if (currentContent === null) {
       continue;
     }
@@ -252,9 +269,9 @@ function validateModifiedActionRefs(baseRef: string, headRef: string): string[] 
 
     try {
       const repoSlug = parseActionRepoSlug(change.actionPath);
-      const { tagToSha, shaToBestVersion } = loadActionRepoData(repoSlug, ROOT_DIR);
-      const previousSha = resolveActionRefSha(repoSlug, change.previousRef, tagToSha, ROOT_DIR);
-      const currentSha = resolveActionRefSha(repoSlug, change.currentRef, tagToSha, ROOT_DIR);
+      const { tagToSha, shaToBestVersion } = loadActionRepoData(repoSlug, rootDir);
+      const previousSha = resolveActionRefSha(repoSlug, change.previousRef, tagToSha, rootDir);
+      const currentSha = resolveActionRefSha(repoSlug, change.currentRef, tagToSha, rootDir);
 
       if (!previousSha || !currentSha) {
         warnings.push(
@@ -317,10 +334,7 @@ function getNormalizedRef(ref: string): string {
   return ref.trim();
 }
 
-function resolveRefs(options: PrCheckOptions): {
-  baseRef: string;
-  headRef: string;
-} {
+function resolveRefs(options: PrCheckOptions): PrRefs {
   const baseRef = getNormalizedRef(options.baseRef || process.env.GITHUB_BASE_REF || "");
   const headRef = getNormalizedRef(options.headRef || process.env.GITHUB_HEAD_REF || "");
 
@@ -328,11 +342,12 @@ function resolveRefs(options: PrCheckOptions): {
     fail("Both base and head refs must be provided together (flags or environment).", 1);
   }
 
-  return { baseRef, headRef };
+  return { baseRef, headRef, headSha: getNormalizedRef(options.headSha) };
 }
 
 async function runChecks(options: PrCheckOptions): Promise<string[]> {
-  const { baseRef, headRef } = resolveRefs(options);
+  const refs = resolveRefs(options);
+  const { baseRef, headRef } = refs;
   const errors: string[] = [];
 
   const changedPaths = getProhibitedPathsChanges();
@@ -345,7 +360,7 @@ async function runChecks(options: PrCheckOptions): Promise<string[]> {
       errors.push(`To fix this, target '${STAGING_BRANCH}' instead and promote it with promote.yml.`);
     }
 
-    errors.push(...validateModifiedActionRefs(baseRef, headRef));
+    errors.push(...validateModifiedActionRefs(refs));
   } else {
     logInfo("Base/head refs were not provided; skipping branch policy check.");
   }
@@ -379,6 +394,10 @@ const prChecksCommand = defineCommand({
         .string()
         .default("")
         .describe("Pull request head branch ref (for example: feature/my-feature)"),
+      headSha: z
+        .string()
+        .default("")
+        .describe("Pull request head commit; required for a fork, whose branch is not in this repository"),
       allowAdminBypass: z
         .boolean()
         .default(false)
@@ -387,6 +406,7 @@ const prChecksCommand = defineCommand({
     {
       b: "baseRef",
       h: "headRef",
+      s: "headSha",
       a: "allowAdminBypass",
     }
   ),
@@ -420,6 +440,9 @@ const cliConfig = createCliConfig({
   defaultCommand: prChecksCommand,
 });
 
-await runMain(async () => {
-  await runCli(cliConfig);
-});
+// Run only as a script, so tests can import validateModifiedActionRefs.
+if (import.meta.main) {
+  await runMain(async () => {
+    await runCli(cliConfig);
+  });
+}

@@ -4,12 +4,13 @@ This document contains maintainer-oriented notes that are intentionally separate
 
 ## Development Environment
 
-Run `npm ci` after cloning; it installs the husky hooks through the `prepare` script. The Node.js version is
-pinned in [.node_ver](.node_ver) (used by the workflows through `node-version-file`) and `engines` in
-[package.json](package.json). Shared VS Code settings and recommended extensions are committed in
-[.vscode](.vscode) (`npm run check:configs` validates them). [.editorconfig](.editorconfig) sets the
-110-column line width that Prettier and the editor share; the other Prettier options are under `prettier` in
-[package.json](package.json). There is no devcontainer.
+Run `npm ci` after cloning; it installs the husky hooks through the `prepare` script. The pre-commit hook
+formats and lints the staged files and checks that `package-lock.json` matches `package.json`; the pre-push
+hook runs `npm run check:deps-pin`. The Node.js version is pinned in [.node_ver](.node_ver) (used by the
+workflows through `node-version-file`) and `engines` in [package.json](package.json). Shared VS Code settings
+and recommended extensions are committed in [.vscode](.vscode) (`npm run check:configs` validates them).
+[.editorconfig](.editorconfig) sets the 110-column line width that Prettier and the editor share; the other
+Prettier options are under `prettier` in [package.json](package.json). There is no devcontainer.
 
 To authenticate with GitHub (and set up git to use those credentials) run `npm run gh:auth`.
 
@@ -19,9 +20,13 @@ Run the local checks before pushing; CI runs the same ones:
 npm run lint
 npm run format:check
 npm run typecheck
+npm run check:docs
 npm test
 npm run build
 ```
+
+`npm test` runs what is under `test/`. The `gh-sync.mts` tests run separately, with
+`node --test scripts/repo-settings/gh-sync.test.mts`; CI doesn't run them.
 
 ## Workflow Concerns
 
@@ -53,7 +58,8 @@ merged into it. v2 uses two protected branches (rulesets in [.github/rulesets](.
 Flow:
 
 1. Open a PR to `staging-2`. [pr.yml](.github/workflows/pr.yml) and
-   [scripts/ops/pr_checks.mts](scripts/ops/pr_checks.mts) enforce branch policy and action pinning.
+   [scripts/ops/pr_checks.mts](scripts/ops/pr_checks.mts) enforce branch policy and action pinning. Pull
+   requests from forks run the same checks on their own head commit, with a read-only token.
 2. After the squash merge, [ci.yml](.github/workflows/ci.yml) runs on `staging-2`, and again on `main-2` after
    each promotion. When CI passes, [release-candidate.yml](.github/workflows/release-candidate.yml) starts
    `release.yml`, which tags a release candidate (`vX.Y.Z-rc.N`) if the commits since the last release call

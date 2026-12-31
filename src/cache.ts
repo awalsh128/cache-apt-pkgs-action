@@ -449,6 +449,8 @@ export class Cache {
         "--create",
         `--file=${archivePath}`,
         "--directory=/",
+        // A directory in the list is one the package ships empty. Anything in it now isn't the package's.
+        "--no-recursion",
         "--null",
         "--verbatim-files-from",
         "--files-from=-",

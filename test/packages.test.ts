@@ -114,6 +114,76 @@ describe("packages", () => {
     expect(result).toEqual([presentFile.slice(1)]);
   });
 
+  // Regression: awalsh128/cache-apt-pkgs-action#367
+  it("buildFileList directory holding none of the package's paths includes it", async () => {
+    const root = makeTempRoot("pkg-empty-dir-");
+    const emptyDir = path.join(root, "var", "lib", "test-package");
+    fs.mkdirSync(emptyDir, { recursive: true });
+    const manager = {
+      listInstalledFiles: vi
+        .fn()
+        .mockResolvedValue([path.join(root, "var"), path.dirname(emptyDir), emptyDir]),
+    };
+
+    const result = await buildFileList(PACKAGE_NAME, manager as unknown as PackageManager, root);
+
+    expect(result).toEqual([emptyDir.slice(1)]);
+  });
+
+  it("buildFileList directory holding only a file the package doesn't list includes the directory alone", async () => {
+    const root = makeTempRoot("pkg-unlisted-file-");
+    const shippedEmptyDir = path.join(root, "state");
+    fs.mkdirSync(shippedEmptyDir);
+    fs.writeFileSync(path.join(shippedEmptyDir, "written-by-postinst"), "", "utf8");
+    const manager = {
+      listInstalledFiles: vi.fn().mockResolvedValue([shippedEmptyDir]),
+    };
+
+    const result = await buildFileList(PACKAGE_NAME, manager as unknown as PackageManager, root);
+
+    expect(result).toEqual([shippedEmptyDir.slice(1)]);
+  });
+
+  it("buildFileList directory holding one of the package's files excludes the directory", async () => {
+    const root = makeTempRoot("pkg-dir-with-file-");
+    const dir = path.join(root, "share");
+    const file = path.join(dir, "file");
+    fs.mkdirSync(dir);
+    fs.writeFileSync(file, "", "utf8");
+    const manager = {
+      listInstalledFiles: vi.fn().mockResolvedValue([dir, file]),
+    };
+
+    const result = await buildFileList(PACKAGE_NAME, manager as unknown as PackageManager, root);
+
+    expect(result).toEqual([file.slice(1)]);
+  });
+
+  it("buildFileList directory whose listed files are all missing on disk includes the directory", async () => {
+    const root = makeTempRoot("pkg-dir-missing-files-");
+    const dir = path.join(root, "doc");
+    fs.mkdirSync(dir);
+    const manager = {
+      listInstalledFiles: vi.fn().mockResolvedValue([dir, path.join(dir, "absent")]),
+    };
+
+    const result = await buildFileList(PACKAGE_NAME, manager as unknown as PackageManager, root);
+
+    expect(result).toEqual([dir.slice(1)]);
+  });
+
+  // dpkg lists the root as "/." for every package.
+  it("buildFileList package listing only the root directory returns an empty array", async () => {
+    const root = makeTempRoot("pkg-root-only-");
+    const manager = {
+      listInstalledFiles: vi.fn().mockResolvedValue(["/."]),
+    };
+
+    const result = await buildFileList(PACKAGE_NAME, manager as unknown as PackageManager, root);
+
+    expect(result).toEqual([]);
+  });
+
   describe("ActionPackageNames", () => {
     it("fromInput parses APT serialized input", () => {
       const input = "test-package=1.0.0 amd64 other-package=2.0.0 i386";
@@ -122,6 +192,22 @@ describe("packages", () => {
         createPackageName("other-package", "2.0.0", "i386"),
         createPackageName("test-package", "1.0.0", "amd64"),
       ]);
+    });
+
+    it("fromInput unpinned packages after a pinned version keeps each package", () => {
+      const result = ActionPackageNames.fromInput("xdot=1.2-2 graphviz jq");
+
+      expect(result.toArray()).toEqual([
+        createPackageName("graphviz"),
+        createPackageName("jq"),
+        createPackageName("xdot", "1.2-2"),
+      ]);
+    });
+
+    it("fromInput architecture after a pinned version applies it to that package", () => {
+      const result = ActionPackageNames.fromInput("test-package=1.0 amd64");
+
+      expect(result.toArray()).toEqual([createPackageName("test-package", "1.0", "amd64")]);
     });
 
     it("fromInput version without package name ignores the token", () => {

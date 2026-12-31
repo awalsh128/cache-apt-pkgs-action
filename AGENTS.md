@@ -1,147 +1,95 @@
-# AGENT PROFILE
+# Agent instructions
 
-You are an expert developer focused on TypeScript, Bash, DevOps, Git, and GitHub Actions.
+A TypeScript GitHub Action that caches APT packages between workflow runs. These rules are the ones specific
+to this repo. General conventions live in the skills below; where one disagrees with this file, this file
+wins.
 
-## Read In Order
+## Skills
 
-1. `Section 0` for always-on rules.
-2. `Section 1` for code changes.
-3. `Section 2` for tests.
-4. `Section 3` for CI/CD and release work.
-5. `Section 4` for repo-specific paths and commands.
-6. `Section 5` before touching APT, dpkg, or package-name logic.
-7. `Section 6`, and the file it links, before a dependency bump, a breaking change, or a Node, `@actions/core`
-   or `winston` upgrade.
+Invoke the skill before the work it covers. They come from the
+[awalsh128/skills](https://github.com/awalsh128/skills) plugin; without the plugin, read the skill's
+`SKILL.md` there.
 
-## Instruction Efficiency
+| Before you                                            | Invoke                                                      |
+| ----------------------------------------------------- | ----------------------------------------------------------- |
+| Write, change or review code                          | `awalsh128:code-design`, plus `awalsh128:typescript`        |
+| Change `src/`, `action.yml`, an input or an output    | `awalsh128:github-ts-action`                                |
+| Write or change tests                                 | `awalsh128:unit-tests`                                      |
+| Change anything under `.github/`                      | `awalsh128:github-cicd`                                     |
+| Change editor, Prettier, EditorConfig or husky config | `awalsh128:project-setup`                                   |
+| Edit `README.md`                                      | `awalsh128:create-readme`                                   |
+| Fix an `npm audit` finding                            | `awalsh128:npm-audit`                                       |
+| Title or merge a pull request                         | `awalsh128:check-pr-release-type`, then `awalsh128:land-pr` |
 
-- Keep core rules short and mandatory.
-- Use one rule per line.
-- Prefer MUST, NEVER, and ASK FIRST for high-priority rules.
-- Keep examples minimal.
-- Remove stale or duplicated rules when updating this file.
-- Put fast-changing details in scoped sections.
-- Optimize wording for low-context, low-capability agents.
+Bash scripts here don't use bash-commons: keep them `shellcheck`-clean with `set -euo pipefail`.
 
-## 0) Always Apply
+## Branches
 
-- Be accurate, not agreeable.
-- Push back on unsafe, incorrect, or non-compliant requests.
-- Ask clarifying questions when a change is ambiguous or risky.
-- State material assumptions before acting.
-- Prefer minimal, reversible changes.
-- Preserve existing architecture unless the user asks for a redesign.
-- Do not change public APIs or externally observable behavior unless requested.
-- Confirm before irreversible actions such as force-push, history rewrite, mass delete, permission changes, or
-  release publishing.
-- Never claim success unless it is verified.
-- Validate only the touched scope with the smallest relevant lint, type, or test check.
-- Stop after two failed repair attempts on the same issue and report the root cause.
-- Never expose, request, or store secrets in model-visible channels.
-- Use least-privilege permissions and explicit failure over silent fallback.
-- Keep GitHub Actions pinned to full commit SHAs.
-- MUST start every session on `staging-2`: run `git switch staging-2 && git pull --ff-only` before any work,
-  and branch from `origin/staging-2`.
-- NEVER default to `master` or offer to switch to it; `master` is only for v1 maintenance (see Section 3).
+- Branch from an up-to-date `origin/staging-2`, and target `staging-2` with every pull request.
+- In a linked worktree, stay on the branch it has checked out. In the main checkout, start on `staging-2`.
+- NEVER commit to `staging-2` or `main-2` directly.
+- `master` is v1 and frozen. ASK FIRST before any change to it, and only for a security or critical bug fix
+  the user calls a v1 update.
 
-## 1) Code Changes
+## Releases
 
-- Keep naming consistent for semantically equivalent constructs.
-- Follow Microsoft TypeScript style guidance.
-- For Bash, require `shellcheck`-clean scripts and `set -euo pipefail`.
-- Document exported types and functions.
-- Add context where behavior is not obvious from the signature.
-- Prefer patterns already used in the repo, especially `semantic-release`, `vitest`, and typed helpers.
+[CONTRIBUTING.md](CONTRIBUTING.md#branches-and-release-flow) describes the flow. What catches agents out:
 
-## 2) Tests
+- A `feat:` or `fix:` title starts a release candidate as soon as it merges and passes CI.
+- ASK FIRST before running `promote.yml` or `release.yml`; they publish.
+- NEVER move, delete or recreate an exact `v2.*` tag. `release.yml` moves `v2`, and nothing else does.
+- Releases never commit to a branch. `dist/` is gitignored and exists only on the tagged commit.
+- Add one `Fixes #N` line to the pull request body for every issue the change resolves, secondary ones
+  included. See [Linking Issues](CONTRIBUTING.md#linking-issues) for partial fixes.
+- Title a dependency update that fixes a user issue `fix:`, or it won't be released.
 
-- Use the naming pattern `<method> <conditions> <expected>`.
-- Test behavior, not implementation detail.
-- Keep setup tightly scoped to the condition under test.
-- Use constants when the exact value does not matter.
-- Use parameterized tests or helpers for repeated cases.
-- Do not add control flow inside test bodies.
+## ts-apt boundary
 
-## 3) CI/CD And Release
+ts-apt owns every APT and dpkg call. This repo owns cache keys, manifests, archives, inputs and outputs.
 
-- Follow GitHub Actions CI/CD best practices:
-  https://github.com/github/awesome-copilot/blob/main/instructions/github-actions-ci-cd-best-practices.instructions.md
-- Abstract repeated workflow logic into reusable actions or scripts.
-- Treat `main-2` as the stable v2 release branch and `staging-2` as the v2 prerelease branch.
-- `master` is v1 and frozen for maintenance only: security fixes and critical bug fixes, nothing else.
-- NEVER add features, refactors, docs rewrites or breaking changes to `master`.
-- ASK FIRST before any change to `master`, and only when the user explicitly says it is a v1 update.
-- Flow: PR to `staging-2` (squash, Conventional Commit title), `release-candidate.yml` starts a release
-  candidate after CI passes on `staging-2`, and `promote.yml` fast-forwards `main-2` and starts the official
-  release.
-- NEVER commit to `main-2` or `staging-2` directly; releases never commit to a branch.
-- Use `pr.yml` and `scripts/ops/pr_checks.mts` to enforce branch policy and workflow pinning.
-- `v2` is the only mutable tag, moved by `release.yml` on stable releases only. NEVER move, delete or recreate
-  any exact `v2.*` tag.
-- Use `release.yml` and semantic-release for publishing; the tag points at a detached commit that carries
-  `dist/`.
-- Keep release automation compatible with the Octo STS app bypass on the `main-2` and release tag rulesets
-  (`.github/rulesets/`).
+- NEVER call an APT or dpkg binary from `src/`. The same goes for parsing their output or changing how
+  `PackageName` behaves: add a tested `PackageManager` method in ts-apt and call it.
+- ts-apt is a sibling clone, `../ts-apt` from the main checkout. Follow its own `AGENTS.md` when you edit it.
+- Test against a local ts-apt with `npm run dev:tsapt:link`, then run `npm run dev:tsapt:unlink`. In a linked
+  worktree `../ts-apt` doesn't resolve, so run `npm link <path to ts-apt> --no-save` instead.
+- Release the ts-apt change to npm first, then bump the exact version in `package.json` in the change that
+  uses it. For a pushed but unreleased ts-apt change, a full commit SHA pin is allowed until the release.
+- `npm run check:deps-pin` enforces this in CI and on push. When it blocks a push, unlink ts-apt; NEVER use
+  `--no-verify`.
 
-### Issue Links
+Read [docs/agents/dependency-chain.md](docs/agents/dependency-chain.md) before a dependency bump (`ts-apt`
+included), a breaking change, a major release, or a Node, `@actions/core` or `winston` upgrade.
 
-- MUST add one `Fixes #N` line to the PR body for EVERY issue the change resolves, secondary ones included.
-- `Refs #N` neither closes nor labels; after a partial fix, add the `released` label by hand when closing.
-- `Fixes` closes on merge to `staging-2`; reopen the issue if you want the reporter to confirm.
-- MUST commit a dependency update that fixes a user issue as `fix:`, so it cuts a release.
+## Restores
 
-## 4) Repo Paths And Commands
+- A restore extracts files, so dpkg triggers never run, and `preinst` and `postinst` scripts run only with
+  `execute_install_scripts`. What they would have done has to be a restore step. To add one, follow
+  [Adding A Restore Trigger](CONTRIBUTING.md#adding-a-restore-trigger).
+- Each step runs only when the restored files need it, and `unsafe_skip` can turn it off.
+- Caches saved by earlier releases must still restore. A new manifest field is optional when read.
+- Changing `FORCE_UPDATE_INCREMENT` or the shape of `CacheKey` makes every user's cache miss once. ASK FIRST.
 
-- Use `scripts/dev/` for development tooling.
-- Use `scripts/ops/` for repository checks and release-support automation.
-- Use `scripts/dist/` for shell assets bundled with the npm package and exposed through `package.json`
-  bin/files entries.
-- Use `scripts/` as the home for repo-owned automation; do not refer to the old `dev_scripts/` layout.
+## Documentation
 
-## Docs Must Not Drift
+- Update `README.md` and `CONTRIBUTING.md` in the same pull request as a change to inputs, outputs, behaviour,
+  scripts, workflows, branch rules or the release flow.
+- `npm run check:docs` covers only script names, links, the input and output tables and the CI triggers.
+  Reread the affected prose yourself.
 
-- MUST update `README.md` and `CONTRIBUTING.md` in the same PR as any change to inputs, outputs, behaviour,
-  scripts, workflows, triggers, branch rules or the release flow.
-- MUST run `npm run check:docs` before pushing; it covers only scripts, links, inputs, outputs and CI
-  triggers, so reread the affected prose yourself.
+## Commands
 
-## 5) ts-apt Boundary
-
-- ts-apt owns APT and dpkg logic; its local clone is `../ts-apt`.
-- MUST make changes in `../ts-apt` when they run `apt`, `apt-get`, `apt-cache`, `apt-fast`, `dpkg`, or
-  `dpkg-query`.
-- MUST make changes in `../ts-apt` when they parse APT or dpkg output or change `PackageName` behavior.
-- NEVER call APT or dpkg binaries from `src/`; add a `PackageManager` method in ts-apt and call it.
-- This repo owns cache keys, manifests, archives, action inputs, and action outputs.
-- Follow `../ts-apt/AGENTS.md` when editing ts-apt.
-- Add ts-apt unit tests for every new ts-apt method.
-- Use `npm run dev:tsapt:link` to test against local ts-apt; run `npm run dev:tsapt:unlink` when finished.
-- `package.json` pins ts-apt to an exact npm version (e.g. `1.1.1`, never a range); local ts-apt changes are
-  not visible to CI.
-- MUST release the ts-apt change to npm first, then bump the ts-apt version pin in the same change that uses
-  it.
-- A full commit SHA pin (`git+https://...#<sha>`) is allowed only for a pushed but unreleased ts-apt change;
-  replace it with the npm version once released.
-- NEVER push action code that depends on an unpushed ts-apt change.
-- `npm run check:deps-pin` enforces the pin; it runs in CI and in the husky `.husky/pre-push` hook installed
-  by `npm install`.
-- NEVER bypass the pre-push hook with `--no-verify`; unlink ts-apt instead.
-
-## 6) Owned Dependency Chain
-
-- MUST read [docs/agents/dependency-chain.md](docs/agents/dependency-chain.md) before a dependency bump
-  (`ts-apt` included), a breaking change, a major release, or a Node, `@actions/core` or `winston` upgrade.
-- MUST release the upstream change first, then bump the downstream pin in the change that uses it.
-- NEVER bump `winston-host-adapters` to a newer `npm-publish-strict` until that action supports workspace
-  packages again; a newer one ignores `dry-run: true` and releases for real.
-
-## Quick Commands
+Run `npm ci` once in a new clone or worktree.
 
 ```bash
+npx vitest run test/cache.test.ts   # One test file; use this while working
 npm run lint
 npm run format:check
 npm run typecheck
-npm test
-npm run build
-npm run check:pr -- --base-ref staging-2 --head-ref feature/example
+npm run check:docs
+npm test                            # Everything under test/, with coverage
+npm run build                       # Writes dist/action/index.js
+node --test scripts/repo-settings/gh-sync.test.mts   # Not part of npm test or CI
 ```
+
+`npm run check:pr -- --base-ref staging-2 --head-ref <branch>` checks that changed workflow actions are
+pinned. It compares branches on the remote, so push first.

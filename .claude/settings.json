@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if git diff --quiet && git diff --cached --quiet; then git switch staging-2 >&2 && git pull --ff-only origin staging-2 >&2 && echo \"Session started on staging-2 (up to date).\"; else echo \"WARNING: uncommitted changes, did not switch to staging-2. Current branch: $(git branch --show-current). AGENTS.md requires staging-2.\"; fi || echo \"WARNING: could not switch to or update staging-2. Current branch: $(git branch --show-current).\""
+            "command": "if [ \"$(git rev-parse --path-format=absolute --git-dir)\" != \"$(git rev-parse --path-format=absolute --git-common-dir)\" ]; then git fetch --quiet origin staging-2 || echo \"WARNING: could not fetch origin/staging-2.\"; echo \"Linked worktree: stay on $(git branch --show-current), $(git rev-list --count HEAD..origin/staging-2) commit(s) behind origin/staging-2.\"; elif git diff --quiet && git diff --cached --quiet; then git switch staging-2 >&2 && git pull --ff-only origin staging-2 >&2 && echo \"Session started on staging-2 (up to date).\"; else echo \"WARNING: uncommitted changes, did not switch to staging-2. Current branch: $(git branch --show-current). AGENTS.md requires staging-2.\"; fi || echo \"WARNING: could not switch to or update staging-2. Current branch: $(git branch --show-current).\""
           }
         ]
       }

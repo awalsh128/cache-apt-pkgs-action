@@ -10,11 +10,17 @@ export const MULTIARCH_NAMES: Partial<Record<NodeJS.Architecture, string>> = {
 };
 
 /**
- * Collects installed file and lifecycle script paths for archive creation.
+ * Collects the paths to archive for a package: its files and links, the directories it ships empty, and its
+ * lifecycle scripts.
  *
- * @param packageManager ts-apt package manager instance.
+ * A directory is included only when none of the package's other paths is inside it, because extracting
+ * those paths already creates it. Such a directory can still hold files the package doesn't list (e.g. ones
+ * its `postinst` wrote), so it has to be archived without its contents.
+ *
  * @param packageName Package descriptor.
- * @returns Sorted unique file list suitable for tar archiving.
+ * @param packageManager ts-apt package manager instance.
+ * @param root Root filesystem path used to find the lifecycle scripts.
+ * @returns Sorted unique root-relative path list suitable for tar archiving.
  */
 export async function buildFileList(
   packageName: PackageName,
@@ -24,13 +30,19 @@ export async function buildFileList(
   // Converts absolute paths to tar-relative paths.
   const tarRelativePath = (filePath: string) => (filePath.startsWith("/") ? filePath.slice(1) : filePath);
 
-  const files = (await packageManager.listInstalledFiles(packageName))
-    .filter((filePath) => {
-      if (!fs.existsSync(filePath)) {
-        return false;
+  // dpkg lists the root as "/.", which normalizes to "/".
+  const installedPaths = (await packageManager.listInstalledFiles(packageName))
+    .map((listedPath) => path.posix.normalize(listedPath))
+    .filter((installedPath) => fs.existsSync(installedPath));
+  const parentDirs = new Set(installedPaths.map((installedPath) => path.posix.dirname(installedPath)));
+  const files = installedPaths
+    .filter((installedPath) => {
+      const stat = fs.lstatSync(installedPath);
+      if (stat.isDirectory()) {
+        // The root is its own parent, so this leaves it out too.
+        return !parentDirs.has(installedPath);
       }
 
-      const stat = fs.lstatSync(filePath);
       return stat.isFile() || stat.isSymbolicLink();
     })
     .map((filePath) => tarRelativePath(filePath));
@@ -158,6 +170,36 @@ export async function findInstallScript(
   return path.join(scriptsDir, candidate);
 }
 
+/**
+ * Debian architectures a package can be requested for: the release and ports architectures of Debian and
+ * Ubuntu, plus `all`. `dpkg-architecture -L` lists many more, but no archive publishes packages for them.
+ */
+const DEBIAN_ARCHITECTURES: ReadonlySet<string> = new Set([
+  "all",
+  "alpha",
+  "amd64",
+  "arm64",
+  "armel",
+  "armhf",
+  "hppa",
+  "hurd-amd64",
+  "hurd-i386",
+  "i386",
+  "ia64",
+  "loong64",
+  "m68k",
+  "mips64el",
+  "mipsel",
+  "powerpc",
+  "ppc64",
+  "ppc64el",
+  "riscv64",
+  "s390x",
+  "sh4",
+  "sparc64",
+  "x32",
+]);
+
 /** Parsed JSON form of one requested package. */
 interface PackageNameJson {
   readonly name: string;
@@ -172,6 +214,15 @@ export class ActionPackageNames {
     this.items = items.sort((a, b) => a.compareTo(b));
   }
 
+  /**
+   * Parses the `packages` input, a list separated by spaces, commas or newlines.
+   *
+   * Each entry is `name[:arch][=version]`. An architecture can also follow a pinned version as its own
+   * entry (e.g. `curl=8.5.0 amd64`). Entries that can't be read are skipped.
+   *
+   * @param serializedPackageNames Raw value of the input.
+   * @returns The requested packages, sorted.
+   */
   static fromInput(serializedPackageNames: string): ActionPackageNames {
     const tokens = serializedPackageNames
       .replace(/[,\\\n]/g, " ")
@@ -204,8 +255,9 @@ export class ActionPackageNames {
           const split = splitNameArch(namePart.trim());
           let arch = split.arch;
 
-          if (arch === undefined && next !== undefined && !next.includes("=") && next.trim() !== "") {
-            arch = next.trim();
+          // Any other entry after a pinned version is the next package.
+          if (arch === undefined && next !== undefined && DEBIAN_ARCHITECTURES.has(next)) {
+            arch = next;
             index += 1;
           }
 
