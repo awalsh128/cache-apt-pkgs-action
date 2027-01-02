@@ -2,4 +2,4 @@
 --eventpath .github/act/events/push.json
 --container-architecture linux/amd64
 --pull=false
--P ubuntu-latest=cache-apt-pkgs-action-ci:local
+-P ubuntu-24.04=cache-apt-pkgs-action-ci:local

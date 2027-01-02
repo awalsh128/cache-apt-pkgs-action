@@ -57,13 +57,13 @@ run_integration() {
   local jobs=(
     list_versions
     standard_workflow_install
+    standard_workflow_install_with_new_version
     standard_workflow_restore
+    standard_workflow_restore_with_packages_out_of_order
     standard_workflow_add_package
     standard_workflow_restore_add_package
-    regression_84_literal_block_install
-    regression_84_literal_block_restore
-    regression_84_folded_block_install
-    regression_84_folded_block_restore
+    regression_260_install
+    regression_260_restore
   )
 
   for job in "${jobs[@]}"; do
