@@ -133,6 +133,17 @@ hand: run `scripts/lib/scripts-common/update.sh` (optionally `--ref <tag or comm
 To see whether an update is available without installing it, add `--check`: it exits 0 when the copy is
 current and 3 when it is behind. The copy is excluded from Prettier and the VS Code ShellCheck extension.
 
+### Run CI locally
+
+With Docker and [act](https://github.com/nektos/act) installed, run
+[`scripts/dev/act_ci.sh quick`](scripts/dev/act_ci.sh) for the quality checks or
+`scripts/dev/act_ci.sh integration` for cache misses, restores, package order and alternatives links. Both
+commands build the local Ubuntu 24.04 image mapped in [`.actrc`](.actrc). Keep `--bind` and `--reuse` off so
+workflow checkouts stay out of your working tree.
+
+After changing a job ID or runner label, run `npx vitest run test/ops/act-ci.test.ts` to check both presets
+against the workflow without Docker or act.
+
 ## Integration Test Notes
 
 The integration jobs in [ci.yml](.github/workflows/ci.yml) run the built bundle as the action (`uses: ./`)

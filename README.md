@@ -198,4 +198,4 @@ details and the fixes.
 - [Stalled mirrors](docs/caveats.md#stalled-mirrors): a cache miss can stall on the default Ubuntu mirror.
   Point `apt` at `archive.ubuntu.com`.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) if you want to help.
+See [CONTRIBUTING.md](CONTRIBUTING.md) to get started or [run CI locally](CONTRIBUTING.md#run-ci-locally).
